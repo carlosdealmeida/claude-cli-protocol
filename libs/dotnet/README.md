@@ -26,7 +26,10 @@ on Windows) it has run once, with one short message, in a test that runs only wh
   process tree when disposed (on .NET 6 or later, and on Windows; a .NET Standard 2.0 consumer on
   another system ends only the claude itself). `ReplayTransport` plays a recording.
 - **Session:** `ClaudeSession` reads a transport into events and keeps the state the lines tell:
-  busy, pending permission requests, session id, confirmed mode and model.
+  busy, pending permission requests, session id, confirmed mode and model. It makes the request id
+  of each control command and hands the reply back with the command (`ControlReplied`);
+  `SendAsync(command, out var requestId)` also tells the id, at once, for a caller that follows the
+  reply by it.
 
 Came from [Claude Visual Chat](https://github.com/carlosdealmeida/claude-visual-chat) 0.10.0, whose
 `Protocol/` folder this library now holds on its own.

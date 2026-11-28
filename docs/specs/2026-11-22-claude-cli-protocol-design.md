@@ -447,8 +447,9 @@ Conferido no `claude-visual-chat`, commit `c67e42b` (0.11.1). O plano é o
     `BackgroundTasksChanged`, o pedido `stop_task` e quatro cenários gravados. A lib alcança o CVC
     primeiro; depois o CVC passa a depender dela. O CVC é portado contra um pacote local da lib
     antes de a 0.2.0 ser publicada, para que o que faltar entre nela.
-29. **`ContextBlock` e `UserBlock.Context` são públicos.** Isso desfaz uma parte da decisão 3. O
-    parser tira os blocos de contexto da IDE do texto e os guarda só ali; com a lib em outro
+29. **`ContextBlock` e `UserBlock.Context` são públicos** (o tipo mudou de nome na decisão 36).
+    Isso desfaz uma parte da decisão 3. O parser tira os blocos de contexto da IDE do texto e
+    os guarda só ali; com a lib em outro
     assembly, o CVC não tem de onde recalculá-los. `ContextBlockReader` continua interno. O campo
     `context` entra no resultado esperado de todo `user_block`.
 30. **`JsonHelpers` e `TaskNotificationText` continuam internos** (decisão 3). O CVC fica com uma
@@ -468,3 +469,17 @@ Conferido no `claude-visual-chat`, commit `c67e42b` (0.11.1). O plano é o
     pasta sob `Temp\claude` tem 16 dígitos hexadecimais tirados da pasta de trabalho. O gravador a
     troca pelo nome da pasta de `demo`, e o teste de privacidade a procura. A gravação `subagent`,
     que a tinha, foi higienizada de novo em 2026-11-27.
+
+## Decidido em 2026-11-28 (fase 3, antes da tag `v0.2.0`)
+
+36. **O contexto da IDE chama-se `IdeContextBlock`,** não `ContextBlock` (decisão 29). O nome antigo
+    ficava a uma letra de `ContentBlock`, e os dois aparecem no mesmo `UserBlock`. O leitor interno
+    acompanha: `IdeContextBlockReader`. O campo continua `UserBlock.Context`, e `context` no
+    resultado esperado.
+37. **A sessão diz o id do pedido de controle que ela criou.**
+    `ClaudeSession.SendAsync(ControlCommand, out string? requestId, CancellationToken)` devolve o id
+    assim que a chamada volta, antes de o comando chegar ao transporte, porque quem precisa dele é
+    um handler de evento, que não pode esperar o envio (no CVC, `TaskOutputRequested` e
+    `TaskStopRequested`). A decisão 4 continua valendo: quem chama não escolhe o id. O id é nulo
+    quando nada é enviado, porque o transporte fechou. O `SendAsync(ClaudeCommand)` da 0.1.0 não
+    muda, e continua devolvendo `bool`.
