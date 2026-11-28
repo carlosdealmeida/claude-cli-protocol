@@ -354,6 +354,79 @@ namespace ClaudeCliProtocol.Tests
         }
 
         [Fact]
+        public async Task A_control_command_tells_the_request_id_it_got()
+        {
+            var transport = new ScriptedTransport();
+            await using var session = new ClaudeSession(transport);
+
+            Assert.True(await session.SendAsync(new StopTask("t1"), out var id));
+
+            Assert.Matches("^[0-9a-f]{32}$", id);
+            Assert.Equal(id, SentId(transport));
+            transport.Enqueue(Success(id!));
+            transport.Close();
+            var replied = Assert.Single((await Drain(session)).OfType<ControlReplied>());
+            Assert.Equal(id, replied.Command.RequestId);
+            Assert.Equal("t1", Assert.IsType<StopTask>(replied.Command).TaskId);
+        }
+
+        [Fact]
+        public async Task The_request_id_is_known_while_the_command_is_still_on_its_way()
+        {
+            var pipe = new TaskCompletionSource<bool>();
+            var transport = new ScriptedTransport { SendGate = pipe.Task };
+            await using var session = new ClaudeSession(transport);
+
+            var sending = session.SendAsync(new GetTaskOutput("t1"), out var id); // not awaited: an event handler cannot
+
+            Assert.False(sending.IsCompleted);
+            Assert.Matches("^[0-9a-f]{32}$", id);
+            Assert.Equal(id, SentId(transport));
+            pipe.SetResult(true);
+            Assert.True(await sending);
+        }
+
+        [Fact]
+        public async Task A_closed_session_gives_no_request_id()
+        {
+            var transport = new ScriptedTransport();
+            await using var session = new ClaudeSession(transport);
+            transport.Close();
+            await Drain(session);
+
+            Assert.False(await session.SendAsync(new StopTask("t1"), out var id));
+
+            Assert.Null(id);
+            Assert.Empty(transport.Sent);
+        }
+
+        [Fact]
+        public async Task The_request_id_of_a_command_that_could_not_be_sent_answers_to_nothing()
+        {
+            var transport = new ScriptedTransport { FailNextSend = true };
+            await using var session = new ClaudeSession(transport);
+            string? id = null;
+
+            await Assert.ThrowsAsync<IOException>(() => session.SendAsync(new StopTask("t1"), out id));
+
+            Assert.NotNull(id); // it was made before the pipe broke
+            transport.Enqueue(Success(id!));
+            transport.Close();
+            Assert.Empty((await Drain(session)).OfType<ControlReplied>());
+        }
+
+        [Fact]
+        public async Task No_control_command_is_an_argument_error_at_once()
+        {
+            await using var session = new ClaudeSession(new ScriptedTransport());
+
+            // thrown by the call itself, not kept in the task: nothing was made that could be awaited
+            var error = Record.Exception(() => { _ = session.SendAsync(null!, out _); });
+
+            Assert.Equal("command", Assert.IsType<ArgumentNullException>(error).ParamName);
+        }
+
+        [Fact]
         public async Task The_mode_is_confirmed_only_by_the_reply()
         {
             var transport = new ScriptedTransport();
