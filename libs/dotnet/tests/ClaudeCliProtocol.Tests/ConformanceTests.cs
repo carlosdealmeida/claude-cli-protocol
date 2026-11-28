@@ -86,7 +86,7 @@ namespace ClaudeCliProtocol.Tests
                 {
                     Images = new[] { new ImageBlock("image/png", "QUJD") },
                     Origin = new MessageOrigin("peer") { Name = "other" },
-                    Context = new[] { new ContextBlock("selection", "a.txt#1-2", "x = 1") },
+                    Context = new[] { new IdeContextBlock("selection", "a.txt#1-2", "x = 1") },
                 }),
                 (4, new PromptCacheUsed(TimeSpan.FromMinutes(5), time)),
                 (5, new BlockDelta("m1", 2, null, DeltaKind.InputJson, "{\"a\"")),
