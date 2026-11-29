@@ -188,3 +188,11 @@ confirmada; o teste de privacidade agora diz em que linha e em que campo achou, 
 valor). As gravações daquela rodada entraram, menos as do `image`: nelas o modelo respondeu sem
 abrir a imagem com o `Read`, e a gravação anterior é a única com um resultado de ferramenta que traz
 uma imagem. Hoje 20 cenários são do `claude` 2.1.331 e o `image` é do 2.1.286.
+
+**A regravação de 2026-11-28 mostrou que os exemplos da especificação no site quebravam a cada
+rodada:** eles eram linhas das gravações, apontadas pelo número da linha, e uma gravação nova troca
+ids, contagens e posições. Desde então as gravações que as páginas citam ficam copiadas em
+`site/spec-fixtures/`, que a regravação não toca. `tools/test_site_spec.py` confere os exemplos
+contra essa cópia e confere que a gravação nova ainda tem uma linha com a forma de cada exemplo: se
+esse segundo teste falha num pull request de regravação, o `claude` mudou a linha ou o cenário
+deixou de produzi-la.

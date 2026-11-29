@@ -2,9 +2,13 @@
 
 Usage, from the root of the repository: python -I tools/test_site_spec.py -v
 
-- A JSON block preceded by <!-- fixture: <file>:<line> --> is that line of fixtures/<file>, or a cut of it: every
-  key of the example is in the line with the same value; a string that ends in "…" is a prefix; a list may stop
-  early, and a last item "…" says that more follow.
+- A JSON block preceded by <!-- fixture: <file>:<line> --> is that line of site/spec-fixtures/<file>, or a cut of
+  it: every key of the example is in the line with the same value; a string that ends in "…" is a prefix; a list
+  may stop early, and a last item "…" says that more follow. site/spec-fixtures/ holds the recordings the pages
+  quote, as they were when the pages were written: the weekly re-recording changes ids, counts and line numbers,
+  and it does not touch that folder.
+- fixtures/<file>, the recording of today, still has a line with the shape of each example: the same keys, and the
+  same "type", "subtype" and "event". The values are free.
 - A JSON block preceded by <!-- stdin --> is a line for the claude's stdin: it must parse, and it must be a single
   line.
 - The tables of the page of events have, for each event the expected results give, exactly the fields they give;
@@ -31,7 +35,11 @@ UNRECORDED_SECTIONS = {
 }
 SLUGS = ("protocolo", "comandos", "controle", "transporte", "eventos", "fixtures")
 FIXTURES = os.path.join(ROOT, "fixtures")
+# the recordings the pages quote, kept as they were: an example and a line number of the text stay true
+KEPT = os.path.join(ROOT, "site", "spec-fixtures")
 ELLIPSIS = "…"
+# the keys that say what a line is: an example and a line of today agree on them
+DISCRIMINATORS = ("type", "subtype", "event")
 SESSION_EVENTS = {"control_replied"}
 # the kinds of event the two readers produce, recorded or not
 KINDS = 37
@@ -46,13 +54,50 @@ def read(path):
         return f.read()
 
 
-def fixture_line(name, number):
-    lines = [line for line in read(os.path.join(FIXTURES, name)).split("\n") if line.strip()]
+def kept_line(name, number):
+    lines = [line for line in read(os.path.join(KEPT, name)).split("\n") if line.strip()]
     if name.endswith(".expected.json"):
         # the file is one JSON document; its line N is one event, with the comma that separates it
-        lines = read(os.path.join(FIXTURES, name)).split("\n")
+        lines = read(os.path.join(KEPT, name)).split("\n")
         return json.loads(lines[number - 1].strip().rstrip(","))
     return json.loads(lines[number - 1])
+
+
+def lines_of_today(name):
+    """Every line of fixtures/<name>, read; of an expected result, every event."""
+    text = read(os.path.join(FIXTURES, name))
+    if name.endswith(".expected.json"):
+        return json.loads(text)["events"]
+    return [json.loads(line) for line in text.split("\n") if line.strip()]
+
+
+def shape_difference(example, actual, path="$"):
+    """None when the actual value has the shape of the example; else where it differs. The shape is the keys, a
+    container where the example has one, and the same string under a key that says what the line is. An item of a
+    list of the example may be any item of the actual list."""
+    if isinstance(example, dict):
+        if not isinstance(actual, dict):
+            return path
+        for key, value in example.items():
+            if key not in actual:
+                return path + "." + key + " (missing)"
+            if key in DISCRIMINATORS and isinstance(value, str) and not value.endswith(ELLIPSIS):
+                if actual[key] != value:
+                    return path + "." + key
+                continue
+            found = shape_difference(value, actual[key], path + "." + key)
+            if found:
+                return found
+        return None
+    if isinstance(example, list):
+        if not isinstance(actual, list):
+            return path
+        for i, value in enumerate(example):
+            if isinstance(value, (dict, list)) and all(shape_difference(value, other) for other in actual):
+                return "%s[%d]" % (path, i)
+        return None
+    # a value that is no container may be null on one side and a text or a number on the other
+    return path if isinstance(actual, (dict, list)) and example is not None else None
 
 
 def difference(example, actual, path="$"):
@@ -129,9 +174,47 @@ class SpecPages(unittest.TestCase):
                 if match.group("file") is None:
                     self.assertEqual(1, len(body.strip().split("\n")), where + ": a stdin line is one line")
                     continue
-                actual = fixture_line(match.group("file"), int(match.group("line")))
+                actual = kept_line(match.group("file"), int(match.group("line")))
                 self.assertIsNone(difference(example, actual), where)
         self.assertGreater(count, 20)
+
+    def test_the_recordings_of_today_still_have_a_line_like_each_example(self):
+        # the translations have the same blocks as the Portuguese pages, which another test checks
+        count = 0
+        for slug in SLUGS:
+            for match in BLOCK.finditer(read(os.path.join(SPEC, slug + ".md"))):
+                if match.group("file") is None:
+                    continue
+                count += 1
+                name = match.group("file")
+                where = "spec/%s.md: %s" % (slug, match.group(0).split("\n")[0])
+                self.assertTrue(os.path.exists(os.path.join(FIXTURES, name)), where + ": fixtures/%s is gone" % name)
+                example = json.loads(match.group("body"))
+                self.assertTrue(any(shape_difference(example, line) is None for line in lines_of_today(name)),
+                                where + ": no line of fixtures/%s has this shape any more" % name)
+        self.assertGreater(count, 15)
+
+    def test_a_kept_recording_is_one_the_pages_quote(self):
+        text = "\n".join(read(os.path.join(SPEC, slug + ".md")) for slug in SLUGS)
+        kept = [name for name in os.listdir(KEPT) if name != "README.md"]
+        self.assertTrue(kept, "site/spec-fixtures/ is empty")
+        for name in kept:
+            scenario = name.split(".")[0]
+            self.assertTrue(name in text or "`%s`" % scenario in text, name + " is quoted by no page")
+
+    def test_the_shape_of_an_example_is_its_keys_and_what_the_line_is(self):
+        example = {"type": "assistant", "message": {"id": "msg_1", "content": [{"type": "tool_use", "name": "Read"}]}}
+        same = {"type": "assistant", "message": {"id": "msg_2", "stop_reason": None, "content": [
+            {"type": "text", "text": "a"}, {"type": "tool_use", "name": "Edit", "input": {}}]}}
+        self.assertIsNone(shape_difference(example, same))
+        other_kind = dict(same, type="user")
+        self.assertEqual("$.type", shape_difference(example, other_kind))
+        no_tool = {"type": "assistant", "message": {"id": "msg_3", "content": [{"type": "text", "text": "a"}]}}
+        self.assertEqual("$.message.content[0]", shape_difference(example, no_tool))
+        no_key = {"type": "assistant", "message": {"content": []}}
+        self.assertEqual("$.message.id (missing)", shape_difference(example, no_key))
+        self.assertIsNone(shape_difference({"a": "…", "b": None, "c": ["x", "…"]}, {"a": 1, "b": {"k": 1}, "c": []}))
+        self.assertEqual("$.a", shape_difference({"a": 1}, {"a": {"k": 1}}))
 
     def test_every_json_block_parses(self):
         for page in pages():

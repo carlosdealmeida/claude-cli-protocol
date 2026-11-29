@@ -139,6 +139,12 @@ esperados são escritos pela própria lib, quem barra uma gravação ruim é a p
 request: um evento que some, um campo que muda de forma. **É assim que uma mudança do CLI aparece
 aqui antes de aparecer em uso.** A primeira regravação que foi até o fim foi a de 2026-11-25.
 
+Os exemplos destas páginas, e os números de linha que o texto cita, são das gravações como estavam
+na versão 0.2.0, guardadas em
+[`site/spec-fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/site/spec-fixtures).
+A regravação não mexe nessa cópia. Um teste confere que cada exemplo é uma linha dela, e outro que
+a gravação nova ainda tem uma linha com a mesma forma.
+
 ## Gravar à mão
 
 ```bash

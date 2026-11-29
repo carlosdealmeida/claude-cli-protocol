@@ -143,6 +143,12 @@ lee el pull request: un evento que desaparece, un campo que cambia de forma. **A
 aparece aquí antes de aparecer en uso.** La primera regrabación que llegó hasta el final fue la del
 2026-11-25.
 
+Los ejemplos de estas páginas, y los números de línea que cita el texto, son de las grabaciones tal
+como estaban en la versión 0.2.0, guardadas en
+[`site/spec-fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/site/spec-fixtures).
+La regrabación no toca esa copia. Una prueba comprueba que cada ejemplo es una línea de ella, y otra
+que la grabación nueva todavía tiene una línea con la misma forma.
+
 ## Grabar a mano
 
 ```bash
