@@ -15,7 +15,7 @@ that speak it, first in .NET and then in Delphi.
 
 ## Status
 
-**Version 0.1.0, of 2026-11-24.** The .NET library is on NuGet:
+**Version 0.2.0, of 2026-11-29.** The .NET library is on NuGet:
 `dotnet add package ClaudeCliProtocol`
 ([nuget.org](https://www.nuget.org/packages/ClaudeCliProtocol)). It reads and writes the protocol
 and starts the `claude -p` of this machine: events, the two parsers, commands, session, replay of
@@ -84,8 +84,9 @@ To report a flaw, see the [security policy](SECURITY.en.md).
 | 6 | The Delphi library, passing the same fixtures |
 
 Phases 3, 4 and 7 happen in other repositories: Claude Visual Chat on top of this library, the
-application that uses it, and the VCL chat component. The full design is in
-[docs/specs/](docs/specs/) (in Portuguese).
+application that uses it, and the VCL chat component. Phase 3 is done: Claude Visual Chat uses this
+library since its version 0.12.0, of 2026-11-29. The full design is in [docs/specs/](docs/specs/)
+(in Portuguese).
 
 ## Contributing
 

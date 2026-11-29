@@ -287,7 +287,7 @@ terceiros.
 | 0 | O esqueleto no padrão: pastas, READMEs nos cinco idiomas, SECURITY, CONTRIBUTING, RELEASING, CHANGELOG, LICENSE, templates, os quatro workflows e o site com o build passando | claude-cli-protocol |
 | 1 | O `Protocol/` do CVC em `libs/dotnet`, comandos como dados, `ClaudeSession`, `ReplayTransport`, testes contra as fixtures que já existem no CVC | claude-cli-protocol |
 | 2 | `ProcessTransport` e o exemplo de console; o gravador e a regravação semanal das fixtures | claude-cli-protocol |
-| 3 | CVC 0.12 sobre a lib 0.2 (ver "Decidido em 2026-11-27") | claude-cli-protocol e claude-visual-chat |
+| 3 | CVC 0.12 sobre a lib 0.2 (ver "Decidido em 2026-11-27"). Feita em 2026-11-29: a lib 0.2.0 e o CVC 0.12.0 estão no NuGet | claude-cli-protocol e claude-visual-chat |
 | 4 | O aplicativo sobre o CVC novo, com o transporte por rede dele (só referência) | repositório privado |
 | 5 | A especificação no Starlight: protocolo, comandos, controle, transporte, fixtures | claude-cli-protocol |
 | 6 | Lib em Delphi: processo com pipes, parser e eventos, passando nas mesmas fixtures | claude-cli-protocol |

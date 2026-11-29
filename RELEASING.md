@@ -14,15 +14,17 @@ A lib Delphi entra no mesmo release como um zip, a partir da fase 6.
 
 ## Estado
 
-Em 2026-11-24 saiu o primeiro release, o **0.1.0**, e as configurações de "Uma vez só" estão
-feitas: o Trusted Publishing no nuget.org com o secret `NUGET_USER`, o relato privado de
-vulnerabilidades, o GitHub Pages e a chave das fixtures.
+Em 2026-11-24 saiu o primeiro release, o **0.1.0**, e em 2026-11-29 o segundo, o **0.2.0**. As
+configurações de "Uma vez só" estão feitas: o Trusted Publishing no nuget.org com o secret
+`NUGET_USER`, o relato privado de vulnerabilidades, o GitHub Pages e a chave das fixtures.
 
 O que já rodou no GitHub:
 
 - **`ci.yml`: passa** nos quatro jobs (a lib .NET em Windows e Ubuntu, o site e a estrutura).
-- **`release.yml`: rodou uma vez, com a tag `v0.1.0`, e passou em todos os passos.** O GitHub
-  Release tem o `.nupkg` e o `.snupkg`, e o pacote `ClaudeCliProtocol` 0.1.0 está no nuget.org.
+- **`release.yml`: rodou duas vezes, com as tags `v0.1.0` e `v0.2.0`, e passou em todos os
+  passos.** Cada GitHub Release tem o `.nupkg` e o `.snupkg`, e as duas versões do pacote
+  `ClaudeCliProtocol` estão no nuget.org. A 0.2.0 apareceu no índice uns seis minutos depois do
+  push da tag.
 - **`pages.yml`: passou** depois que o Pages foi ligado. O site está em
   <https://carlosdealmeida.github.io/claude-cli-protocol/>.
 - **`fixtures.yml`: rodou até o fim em 2026-11-25** e abriu o pull request com as gravações novas,

@@ -15,7 +15,7 @@ lo hablan, primero en .NET y después en Delphi.
 
 ## Estado
 
-**Versión 0.1.0, de 2026-11-24.** La biblioteca .NET está en NuGet:
+**Versión 0.2.0, de 2026-11-29.** La biblioteca .NET está en NuGet:
 `dotnet add package ClaudeCliProtocol`
 ([nuget.org](https://www.nuget.org/packages/ClaudeCliProtocol)). Lee y escribe el protocolo e inicia
 el `claude -p` de esta máquina: eventos, los dos parsers, comandos, sesión, reproducción de
@@ -84,7 +84,8 @@ Para reportar un fallo, consulta la [política de seguridad](SECURITY.es.md).
 | 6 | La biblioteca en Delphi, pasando las mismas fixtures |
 
 Las fases 3, 4 y 7 ocurren en otros repositorios: Claude Visual Chat sobre esta biblioteca, la
-aplicación que lo usa y el componente de chat VCL. El diseño completo está en
+aplicación que lo usa y el componente de chat VCL. La fase 3 está hecha: Claude Visual Chat usa esta
+biblioteca desde su versión 0.12.0, de 2026-11-29. El diseño completo está en
 [docs/specs/](docs/specs/) (en portugués).
 
 ## Contribuir
