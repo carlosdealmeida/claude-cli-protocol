@@ -127,6 +127,10 @@ fixture 是真實 `claude -p` 工作階段的錄製，保存在
 糟糕錄製的，是閱讀提取要求的人：一個事件不見了，一個欄位的結構變了。**這樣，CLI 的變化會先在這裡出現，而不
 是在使用中才被發現。** 第一次完整跑完的重新錄製是 2026-11-25 那一次。
 
+這些頁面中的範例以及內文引用的行號，取自 0.2.0 版本時的錄製，保存在
+[`site/spec-fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/site/spec-fixtures)
+中。重新錄製不會更動這份副本。一項測試檢查每個範例都是其中的一行，另一項測試檢查新的錄製仍有一行具有相同的結構。
+
 ## 手動錄製
 
 ```bash

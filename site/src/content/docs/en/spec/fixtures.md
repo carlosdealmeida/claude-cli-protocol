@@ -142,6 +142,12 @@ who reads the pull request: an event that disappears, a field that changes shape
 change in the CLI shows up here before it shows up in use.** The first re-recording that went all
 the way through was that of 2026-11-25.
 
+The examples of these pages, and the line numbers the text quotes, are of the recordings as they
+were at version 0.2.0, kept in
+[`site/spec-fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/site/spec-fixtures).
+The re-recording does not touch that copy. One test checks that each example is a line of it, and
+another that the new recording still has a line of the same shape.
+
 ## Recording by hand
 
 ```bash

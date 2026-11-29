@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **The weekly re-recording no longer breaks the examples of the specification.** They were lines of the recordings in `fixtures/`, named by line number, and a new recording changes ids, counts and positions. The twelve recordings the pages quote are kept in `site/spec-fixtures/`, as they were at version 0.2.0. `tools/test_site_spec.py` checks each example against that copy, and checks that the recording of today still has a line with the shape of each example: the same keys and the same `type`, `subtype` or `event`.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added
