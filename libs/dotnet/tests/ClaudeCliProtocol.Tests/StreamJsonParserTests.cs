@@ -886,5 +886,33 @@ namespace ClaudeCliProtocol.Tests.Protocol
             // a line without the list says nothing
             Assert.Empty(parser.Parse("{\"type\":\"system\",\"subtype\":\"background_tasks_changed\",\"uuid\":\"u\"}"));
         }
+
+        [Fact]
+        public void Background_tasks_changed_with_no_entry_it_can_read_says_nothing()
+        {
+            var parser = new StreamJsonParser();
+
+            // an empty list means "nothing runs" only when the claude sent it empty: entries nobody can read are not that
+            Assert.Empty(parser.Parse(
+                "{\"type\":\"system\",\"subtype\":\"background_tasks_changed\",\"tasks\":[{\"task_type\":\"local_bash\",\"description\":\"sleep 60\"},{\"task_id\":\"\"}]}"));
+            Assert.Empty(parser.Parse(
+                "{\"type\":\"system\",\"subtype\":\"background_tasks_changed\",\"tasks\":[1,\"b1\",null,true,[{\"task_id\":\"b1\"}]]}"));
+        }
+
+        [Fact]
+        public void Background_tasks_changed_survives_what_is_not_a_list_or_not_an_entry()
+        {
+            var parser = new StreamJsonParser();
+
+            // tasks that is not a list says nothing
+            foreach (var tasks in new[] { "\"b1\"", "{\"task_id\":\"b1\"}", "7", "null", "true" })
+                Assert.Empty(parser.Parse("{\"type\":\"system\",\"subtype\":\"background_tasks_changed\",\"tasks\":" + tasks + "}"));
+
+            // an entry that is not an object is skipped, and so is an id that is not a string; a type or a description
+            // that is not a string is empty
+            var mixed = Assert.IsType<BackgroundTasksChanged>(Assert.Single(parser.Parse(
+                "{\"type\":\"system\",\"subtype\":\"background_tasks_changed\",\"tasks\":[1,\"x\",null,[],{\"task_id\":7},{\"task_id\":\"b1\",\"task_type\":7,\"description\":null}]}")));
+            Assert.Equal(new[] { new BackgroundTaskEntry("b1", "", "") }, mixed.Tasks);
+        }
     }
 }

@@ -289,6 +289,24 @@ namespace ClaudeCliProtocol.Tests
             await Assert.ThrowsAsync<ArgumentNullException>(() => transport.SendAsync(null!, CancellationToken.None));
         }
 
+        [Fact]
+        public async Task A_task_request_without_its_task_is_refused_and_not_written()
+        {
+            var transport = await Started();
+            await using var session = new ClaudeSession(transport); // it disposes the transport
+
+            await Assert.ThrowsAsync<ArgumentNullException>(() => transport.SendAsync(new GetTaskOutput(null!), CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => transport.SendAsync(new StopTask(null!), CancellationToken.None));
+
+            // through a session the refusal is the transport's, and the id the session made answers to nothing
+            string? id = null;
+            await Assert.ThrowsAsync<ArgumentNullException>(() => session.SendAsync(new StopTask(null!), out id));
+            Assert.NotNull(id);
+            await Assert.ThrowsAsync<ArgumentNullException>(() => session.SendAsync(new GetTaskOutput(null!)));
+
+            await AssertNothingWasWrittenBefore(transport, "after the refusals");
+        }
+
         /// <summary>Makes a line longer than a pipe's buffer, so a write is not whole by itself.</summary>
         private static readonly string Padding = " " + new string('p', 9000);
 

@@ -7,7 +7,8 @@ namespace ClaudeCliProtocol
 {
     /// <summary>
     /// Writes the lines for the stdin of <c>claude -p --input-format stream-json</c>. Each one is a single JSON line
-    /// without the trailing line feed. Text outside ASCII is escaped (<c>ã</c>), so the line reads the same
+    /// without the trailing line feed. Text outside ASCII is escaped
+    /// (an <c>ã</c> goes as <c>\u00E3</c>), so the line reads the same
     /// whatever encoding the host gives the process stdin.
     /// </summary>
     public static class StdinWriter

@@ -76,6 +76,13 @@ namespace ClaudeCliProtocol.Tests
         }
 
         [Fact]
+        public void What_came_with_the_0_2_0_is_public()
+        {
+            foreach (var name in new[] { "StopTask", "AdvisorUseBlock", "AdvisorResultBlock", "AdvisorOutcome", "BackgroundTaskEntry" })
+                Assert.Contains("ClaudeCliProtocol." + name, Names);
+        }
+
+        [Fact]
         public void The_process_transport_is_public()
         {
             foreach (var name in new[] { "ProcessTransport", "ProcessTransportOptions", "ClaudeArguments", "ClaudeLocator" })

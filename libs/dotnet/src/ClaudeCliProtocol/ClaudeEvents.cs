@@ -327,7 +327,8 @@ namespace ClaudeCliProtocol
 
     /// <summary>
     /// The tasks running in the background, as a whole (<c>system/background_tasks_changed</c>): each line replaces the one
-    /// before, and an empty list means none runs. A session file never has it.
+    /// before, and an empty list means none runs. A line whose entries cannot be read (none has a <c>task_id</c>) gives no
+    /// event, so the list before it stays. A session file never has it.
     /// </summary>
     public sealed record BackgroundTasksChanged(IReadOnlyList<BackgroundTaskEntry> Tasks) : ClaudeEvent;
 }
