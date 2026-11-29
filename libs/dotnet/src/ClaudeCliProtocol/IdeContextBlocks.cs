@@ -5,9 +5,10 @@ namespace ClaudeCliProtocol
     /// <summary>
     /// One context block the IDE places before a typed prompt. <paramref name="Subject"/> is what the
     /// block names (a terminal name, host and path, <c>file#A-B</c>, or empty); <paramref name="Content"/>
-    /// is what the line shows when opened.
+    /// is what the line shows when opened. <paramref name="Kind"/> is <c>terminal</c>, <c>browser-tab</c>,
+    /// <c>browser-instructions</c> or <c>selection</c>.
     /// </summary>
-    internal sealed record ContextBlock(string Kind, string Subject, string Content);
+    public sealed record IdeContextBlock(string Kind, string Subject, string Content);
 
     /// <summary>
     /// Recognizes the four kinds of text item the IDE sends ahead of a prompt: terminal output
@@ -16,7 +17,7 @@ namespace ClaudeCliProtocol
     /// (<c>&lt;ide_selection&gt;</c>). Each pass is a single left-to-right scan with no backtracking, so the
     /// cost grows linearly with the text. A text that does not fit its kind exactly is not a block.
     /// </summary>
-    internal static class ContextBlockReader
+    internal static class IdeContextBlockReader
     {
         public const string Terminal = "terminal";
         public const string BrowserTab = "browser-tab";
@@ -42,7 +43,7 @@ namespace ClaudeCliProtocol
         // The three emoji flag sequences that carry hidden tag characters but are legitimate.
         private static readonly string[] AllowedFlags = { Flag("gbeng"), Flag("gbsct"), Flag("gbwls") };
 
-        public static ContextBlock? Read(string? text)
+        public static IdeContextBlock? Read(string? text)
         {
             if (string.IsNullOrEmpty(text)) return null;
             var end = text!.Length;
@@ -59,7 +60,7 @@ namespace ClaudeCliProtocol
 
         // ---- terminal ----
 
-        private static ContextBlock? ReadTerminal(string s)
+        private static IdeContextBlock? ReadTerminal(string s)
         {
             if (!s.EndsWith(TerminalClose, StringComparison.Ordinal)) return null;
             var nameStart = TerminalOpen.Length;
@@ -74,12 +75,12 @@ namespace ClaudeCliProtocol
 
             if (bodyStart < bodyEnd && s[bodyStart] == '\n') bodyStart++;
             if (bodyEnd > bodyStart && s[bodyEnd - 1] == '\n') bodyEnd--;
-            return new ContextBlock(Terminal, name, s.Substring(bodyStart, bodyEnd - bodyStart));
+            return new IdeContextBlock(Terminal, name, s.Substring(bodyStart, bodyEnd - bodyStart));
         }
 
         // ---- browser tab ----
 
-        private static ContextBlock? ReadTab(string s)
+        private static IdeContextBlock? ReadTab(string s)
         {
             if (!s.EndsWith(TabClose, StringComparison.Ordinal)) return null;
             var pos = TabOpen.Length;
@@ -109,7 +110,7 @@ namespace ClaudeCliProtocol
                 foreach (var ch in address) if (char.IsWhiteSpace(ch)) return null;
                 if (!IsSafe(address, MaxAddress, TabClose)) return null;
             }
-            return new ContextBlock(BrowserTab, TabSubject(address), address);
+            return new IdeContextBlock(BrowserTab, TabSubject(address), address);
         }
 
         private static string TabSubject(string address)
@@ -126,17 +127,17 @@ namespace ClaudeCliProtocol
 
         // ---- browser instructions ----
 
-        private static ContextBlock? ReadInstructions(string s)
+        private static IdeContextBlock? ReadInstructions(string s)
         {
             if (s.Length < InstructionOpen.Length + InstructionClose.Length) return null;
             if (!s.EndsWith(InstructionClose, StringComparison.Ordinal)) return null;
             var start = InstructionOpen.Length;
-            return new ContextBlock(BrowserInstructions, "", s.Substring(start, s.Length - InstructionClose.Length - start));
+            return new IdeContextBlock(BrowserInstructions, "", s.Substring(start, s.Length - InstructionClose.Length - start));
         }
 
         // ---- IDE selection ----
 
-        private static ContextBlock? ReadSelection(string s)
+        private static IdeContextBlock? ReadSelection(string s)
         {
             if (!s.EndsWith(SelectionClose, StringComparison.Ordinal)) return null;
             var start = SelectionOpen.Length;
@@ -175,7 +176,7 @@ namespace ClaudeCliProtocol
 
             var subject = FileName(path);
             if (first != null) subject += "#" + first + "-" + last;
-            return new ContextBlock(Selection, subject, content);
+            return new IdeContextBlock(Selection, subject, content);
         }
 
         private static string? Digits(string s, ref int pos, int limit)

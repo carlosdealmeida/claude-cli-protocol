@@ -256,21 +256,21 @@ namespace ClaudeCliProtocol
         /// The context blocks before the last text block of a message the person wrote (no origin, or a human one), taken out of
         /// <paramref name="blocks"/>: they are lines under that message, not messages of their own. Any other earlier block stays.
         /// </summary>
-        private static IReadOnlyList<ContextBlock> TakeContext(List<ContentBlock> blocks, MessageOrigin? origin)
+        private static IReadOnlyList<IdeContextBlock> TakeContext(List<ContentBlock> blocks, MessageOrigin? origin)
         {
-            if (origin != null && origin.Kind != "human") return Array.Empty<ContextBlock>();
-            if (blocks.Count < 2 || !(blocks[blocks.Count - 1] is TextContentBlock last)) return Array.Empty<ContextBlock>();
+            if (origin != null && origin.Kind != "human") return Array.Empty<IdeContextBlock>();
+            if (blocks.Count < 2 || !(blocks[blocks.Count - 1] is TextContentBlock last)) return Array.Empty<IdeContextBlock>();
             // the lines belong to a message: a blank text, or a slash command (which is no message), leaves the blocks as they were
             var typed = PastedContent.Strip(last.Text);
-            if (string.IsNullOrWhiteSpace(typed) || CommandText.Read(typed) != null) return Array.Empty<ContextBlock>();
-            List<ContextBlock>? found = null;
+            if (string.IsNullOrWhiteSpace(typed) || CommandText.Read(typed) != null) return Array.Empty<IdeContextBlock>();
+            List<IdeContextBlock>? found = null;
             for (var i = blocks.Count - 2; i >= 0; i--)
             {
-                if (!(blocks[i] is TextContentBlock text) || ContextBlockReader.Read(text.Text) is not { } context) continue;
-                (found ??= new List<ContextBlock>()).Insert(0, context);
+                if (!(blocks[i] is TextContentBlock text) || IdeContextBlockReader.Read(text.Text) is not { } context) continue;
+                (found ??= new List<IdeContextBlock>()).Insert(0, context);
                 blocks.RemoveAt(i);
             }
-            return found ?? (IReadOnlyList<ContextBlock>)Array.Empty<ContextBlock>();
+            return found ?? (IReadOnlyList<IdeContextBlock>)Array.Empty<IdeContextBlock>();
         }
 
         /// <summary>Where the line says it came from (<c>origin</c>); null when it says nothing, or no kind.</summary>
@@ -630,9 +630,25 @@ namespace ClaudeCliProtocol
                 case "task_updated":
                 case "task_notification":
                     return ReadTask(subtype!, root);
+                case "background_tasks_changed":
+                    return JsonHelpers.Arr(root, "tasks") is { } tasks
+                        ? new ClaudeEvent[] { new BackgroundTasksChanged(ReadBackgroundTasks(tasks)) }
+                        : None;
                 default:
                     return None;
             }
+        }
+
+        /// <summary>The entries of a <c>background_tasks_changed</c> line, in its order; one without a <c>task_id</c> is skipped.</summary>
+        private static IReadOnlyList<BackgroundTaskEntry> ReadBackgroundTasks(JsonElement array)
+        {
+            var list = new List<BackgroundTaskEntry>();
+            foreach (var task in array.EnumerateArray())
+            {
+                if (JsonHelpers.Str(task, "task_id") is not { Length: > 0 } taskId) continue;
+                list.Add(new BackgroundTaskEntry(taskId, JsonHelpers.Str(task, "task_type") ?? "", JsonHelpers.Str(task, "description") ?? ""));
+            }
+            return list;
         }
 
         /// <summary>A <c>system/task_*</c> line; none without a <c>task_id</c>.</summary>

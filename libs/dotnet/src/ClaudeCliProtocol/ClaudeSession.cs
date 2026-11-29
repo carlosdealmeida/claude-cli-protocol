@@ -16,7 +16,7 @@ namespace ClaudeCliProtocol
     /// A conversation with a claude over a transport: it reads the transport's lines into typed events, sends the
     /// commands and keeps the state the lines tell (busy, pending permission requests, session id, confirmed mode
     /// and model). The state is updated before an event is handed out, so a reader sees the state that event left.
-    /// <see cref="SendAsync"/> and the properties may be used from any thread.
+    /// <see cref="SendAsync(ClaudeCommand, CancellationToken)"/> and the properties may be used from any thread.
     /// </summary>
     public sealed class ClaudeSession : IAsyncDisposable
     {
@@ -145,7 +145,8 @@ namespace ClaudeCliProtocol
 
         /// <summary>
         /// Sends a command. A message makes the session busy. A control command gets a new request id, and its reply
-        /// comes back as a <see cref="ControlReplied"/>. An answer to a permission request goes only when the request
+        /// comes back as a <see cref="ControlReplied"/>; <see cref="SendAsync(ControlCommand, out string, CancellationToken)"/>
+        /// also tells that id. An answer to a permission request goes only when the request
         /// is pending, and takes it out: false, and nothing sent, for a request already answered, cancelled, resolved
         /// or unknown. Nothing is sent, and the answer is false, once the transport has closed. True means the
         /// command was handed to the transport, not that the claude took it. What the
@@ -169,21 +170,7 @@ namespace ClaudeCliProtocol
                     return true;
 
                 case ControlCommand control:
-                    {
-                        var sent = control with { RequestId = Guid.NewGuid().ToString("N") };
-                        // kept before it is sent: the reply can arrive before the send returns
-                        lock (_gate) _controls[sent.RequestId!] = sent;
-                        try
-                        {
-                            await _transport.SendAsync(sent, ct).ConfigureAwait(false);
-                        }
-                        catch
-                        {
-                            lock (_gate) _controls.Remove(sent.RequestId!);
-                            throw;
-                        }
-                        return true;
-                    }
+                    return await SendAsync(control, out _, ct).ConfigureAwait(false);
 
                 case SendUserMessage message:
                     {
@@ -216,6 +203,45 @@ namespace ClaudeCliProtocol
                     await _transport.SendAsync(command, ct).ConfigureAwait(false);
                     return true;
             }
+        }
+
+        /// <summary>
+        /// Sends a control command and tells the request id the session gave it, for a caller that has to follow the
+        /// reply by the id itself. <paramref name="requestId"/> is set when this call returns, before the command
+        /// reaches the transport, so an event handler that cannot wait for the send has it; it is null when nothing
+        /// is sent, because the transport has closed. The id is the session's: one the command came with is not
+        /// used. The rest is as in <see cref="SendAsync(ClaudeCommand, CancellationToken)"/>: the reply still comes
+        /// as a <see cref="ControlReplied"/>, and a command the transport failed to take is forgotten, so its id
+        /// answers to nothing.
+        /// </summary>
+        public Task<bool> SendAsync(ControlCommand command, out string? requestId, CancellationToken ct = default)
+        {
+            if (command == null) throw new ArgumentNullException(nameof(command));
+            requestId = null;
+            ControlCommand sent;
+            lock (_gate)
+            {
+                if (_transportState == TransportState.Closed) return Task.FromResult(false); // nobody is there to read it
+                sent = command with { RequestId = Guid.NewGuid().ToString("N") };
+                // kept before it is sent: the reply can arrive before the send returns
+                _controls[sent.RequestId!] = sent;
+            }
+            requestId = sent.RequestId;
+            return Deliver(sent, ct);
+        }
+
+        private async Task<bool> Deliver(ControlCommand sent, CancellationToken ct)
+        {
+            try
+            {
+                await _transport.SendAsync(sent, ct).ConfigureAwait(false);
+            }
+            catch
+            {
+                lock (_gate) _controls.Remove(sent.RequestId!);
+                throw;
+            }
+            return true;
         }
 
         /// <summary>Stops following the transport and disposes it.</summary>

@@ -6,6 +6,21 @@ namespace ClaudeCliProtocol.Tests.Protocol
 {
     public class TranscriptParserTests
     {
+        [Fact]
+        public void A_session_file_keeps_the_advisor_blocks()
+        {
+            var blocks = FixtureFiles.TranscriptLines("advisor").SelectMany(TranscriptParser.Parse)
+                .OfType<AssistantBlock>().Select(b => b.Block).ToList();
+
+            // no value of the recording is pinned here: it is recorded again every week, and its ids change
+            var use = Assert.Single(blocks.OfType<AdvisorUseBlock>());
+            Assert.StartsWith("srvtoolu_", use.Id);
+            var result = Assert.Single(blocks.OfType<AdvisorResultBlock>());
+            Assert.Equal(use.Id, result.ToolUseId);
+            Assert.True(blocks.IndexOf(use) < blocks.IndexOf(result));
+            Assert.Null(result.Text); // the recorder cuts the encrypted verdict: nothing to read
+        }
+
         private static string InitializeReply(string extra) =>
             "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"init-1\",\"response\":{\"commands\":[]," + extra + "\"models\":[]}}}";
 

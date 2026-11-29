@@ -26,6 +26,9 @@ namespace ClaudeCliProtocol.Tests
         /// <summary>Makes the next <see cref="SendAsync"/> throw, as a broken pipe would.</summary>
         public bool FailNextSend { get; set; }
 
+        /// <summary>When set, a send ends only when this task does: a pipe that is slow to take the line.</summary>
+        public Task? SendGate { get; set; }
+
         public event EventHandler<TransportState>? StateChanged;
 
         public void Enqueue(string line)
@@ -126,7 +129,7 @@ namespace ClaudeCliProtocol.Tests
             }
             lock (_gate) Sent.Add(command);
             OnSend?.Invoke(command);
-            return Task.CompletedTask;
+            return SendGate ?? Task.CompletedTask;
         }
 
         public ValueTask DisposeAsync()
