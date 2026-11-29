@@ -73,8 +73,8 @@ segundo, confirmado pelo dono do projeto em 2026-11-22.
   por decisão explícita numa spec.
 - `LangVersion` 10, `Nullable` ligado, `ImplicitUsings` desligado e `TreatWarningsAsErrors`, como
   no `Directory.Build.props` do CVC.
-- Dependências: `System.Text.Json` 8.0.5 (a mesma do CVC) e, só no `netstandard2.0`,
-  `Microsoft.Bcl.AsyncInterfaces` (por `IAsyncDisposable`). Nada de Avalonia, de SkiaSharp nem de
+- Dependências: `System.Text.Json` 8.0.5 (a mesma do CVC) e `Microsoft.Bcl.AsyncInterfaces` (por
+  `IAsyncDisposable`), nas duas builds desde a decisão 38. Nada de Avalonia, de SkiaSharp nem de
   qualquer pacote de tela.
 - Pacote `ClaudeCliProtocol` (nome provisório; livre no nuget.org em 2026-11-22), com símbolos
   (`snupkg`) e o README dentro, como o CVC.
@@ -483,3 +483,18 @@ Conferido no `claude-visual-chat`, commit `c67e42b` (0.11.1). O plano é o
     `TaskStopRequested`). A decisão 4 continua valendo: quem chama não escolhe o id. O id é nulo
     quando nada é enviado, porque o transporte fechou. O `SendAsync(ClaudeCommand)` da 0.1.0 não
     muda, e continua devolvendo `bool`.
+
+## Decidido em 2026-11-29 (depois da 0.2.0, nos achados menores das revisões da fase 3)
+
+38. **`Microsoft.Bcl.AsyncInterfaces` é dependência das duas builds,** não só da `netstandard2.0`.
+    Uma lib `netstandard2.0` compilada contra o pacote cita esse assembly onde espera ou descarta
+    uma sessão (`IAsyncEnumerable`, `IAsyncDisposable`). Num aplicativo .NET 6 ou mais novo, o
+    NuGet escolhe a build `net6.0`, que não pedia o pacote, e o assembly não ia junto: a lib
+    quebrava com `FileNotFoundException`. Foi reproduzido com a 0.2.0 do nuget.org (uma lib
+    `netstandard2.0` que lê uma `ClaudeSession`, chamada por um aplicativo `net6.0`) e passou com
+    a dependência nas duas builds. No .NET 6 o pacote é só o que manda os nomes para o runtime. É
+    o mesmo tipo de defeito que a 0.2.0 acertou no `IsExternalInit`.
+39. **Um `background_tasks_changed` sem entrada legível não dá evento.** A linha que tem entradas e
+    nenhuma com `task_id` dava a lista vazia, que quer dizer "nada roda"; a linha não diz isso.
+    Agora a lista anterior continua valendo. A lista vazia sai só de uma lista que veio vazia. O
+    CVC 0.12.0 usa a lib 0.2.0 e só muda quando trocar de versão.

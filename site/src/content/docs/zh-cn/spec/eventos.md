@@ -54,6 +54,10 @@ description: 读取器产生的事件一览——每个事件来自哪一行、�
 - 后三者的 `message_id` 是同一 `parent_tool_use_id` 下最后一个 `message_start` 的 id；如果还没有，则为空。
 - `block_delta.kind` 为 `text`、`thinking` 或 `input_json`。
 - `tool_use` 的 `block_started` 中，`block` 的 `input` 为空（`{}`）。
+- 读取器不读取的块不产生 `block_started`：不是 advisor 的 `server_tool_use`（例如网页搜索）就是这种情况。同一
+  `index` 的 `block_delta` 和 `block_stopped` 照样产生，所以使用方要忽略那些没有见到开始的 `index` 的事件。
+- advisor 的调用没有参数：在 `advisor_use` 的 `block_started` 之后，是一个 `kind` 为 `input_json`、`text`
+  为空的 `block_delta`。结论在 `advisor_result` 的 `block_started` 中一次给全，没有 delta。
 
 ## 消息
 
@@ -71,7 +75,7 @@ description: 读取器产生的事件一览——每个事件来自哪一行、�
 - `user_block.context` 是 IDE 在文本之前发送的上下文块：终端的输出、浏览器标签页、浏览器指令或编辑器中的
   选区。每个块有 `kind`（`terminal`、`browser-tab`、`browser-instructions` 或 `selection`）、`subject`
   和 `content`。读取器会把这些块从文本中取出，所以它们只出现在这里。没有任何录制带有这样的块：在所有录制中
-  这个列表都是空的。
+  这个列表都是空的。规则见 [IDE 的上下文块](#ide-的上下文块)。
 - `command_echo.name` 不带斜杠。
 
 ### 块
@@ -95,6 +99,36 @@ description: 读取器产生的事件一览——每个事件来自哪一行、�
 `server_tool_use` 块。`advisor_result` 是评审结论，即 `advisor_tool_result` 块，它出现在助手的消息中，而不是
 `user` 行中。`outcome` 为 `reviewed`、`declined`（结论的 `stop_reason` 为 `refusal`）或 `unavailable`
 （带 `error_code`）。当结论是加密的或没有返回时，`text` 为 `null`。
+
+### IDE 的上下文块
+
+读取器在用户自己写的消息中查找这些块：没有 `origin`、或 `origin.kind` 为 `human` 的 `user` 行，其 `content`
+有两项或更多，并且以一个文本项结尾。最后这一项就是消息。如果它是空白的，或者是一条命令（`<command-name>`），
+就什么都不取出。否则，它之前的每个文本项，只要符合下面的某种形式，就从列表中取出并按原来的顺序进入
+`context`。不完全符合形式的项仍然是一个文本的 `user_block`，和其他项一样。
+
+比较时先去掉该项文本末尾的空白，文本必须按形式所写的那样开头和结尾：
+
+| `kind` | 文本的形式 | `subject` | `content` |
+|---|---|---|---|
+| `terminal` | `<terminal name="NAME">OUTPUT</terminal>` | `NAME` | `OUTPUT`，去掉开头的一个换行和结尾的一个换行 |
+| `browser-tab` | `<browser tabGroupId="GROUP" tabId="N">ADDRESS</browser>` | `ADDRESS` 的主机和路径 | `ADDRESS` |
+| `browser-instructions` | `<browser_instruction>TEXT</browser_instruction>` | 空 | `TEXT` |
+| `selection` | `<ide_selection>The user selected the lines A to B from PATH:`、一个换行、`EXCERPT` 和 `</ide_selection>` | 文件名加 `#A-B` | `EXCERPT` |
+
+- **`terminal`：** `NAME` 到第一个引号为止，引号后面必须紧跟 `>`。
+- **`browser-tab`：** `GROUP` 有 1 到 256 个字符，不含 `:` 和空白；`N` 有 1 到 16 位数字；`ADDRESS` 可以为空，
+  不含空白，最多 2048 个字符。`http` 或 `https` 地址的 `subject` 是主机，路径不只是 `/` 时再加上路径。其他
+  协议（`file:`、`data:`、`javascript:`）和空地址的 `subject` 为空。不是绝对地址的文本则原样作为 `subject`。
+- **`selection`：** 第一行也可以是 `The user selected from PATH:`，不带行号，这时 `subject` 只是文件名。`A`
+  和 `B` 有 1 到 10 位数字。第一行以 `:` 结尾（其后的 `\r` 被忽略）；没有换行时，`content` 为空。文件名是
+  `PATH` 中最后一个 `/` 之后的部分；当它以盘符开头（`C:\`）时，是最后一个 `\` 之后的部分。以两个斜杠开头的路径
+  原样保留。
+- **`NAME`、`GROUP`、`ADDRESS` 和 `PATH` 会进入标签**，所以只有当它们各自不为空（`ADDRESS` 可以为空）、最多
+  4096 个字符（`GROUP` 和 `ADDRESS` 的上限见上）、不含该块自己的结束标记，并且不含下列任何一种时，才识别为块：
+  控制字符、U+2028、U+2029、文本方向控制符（U+202A 到 U+202E 以及 U+2066 到 U+2069）、不成对的代理项，或者
+  英格兰、苏格兰和威尔士旗帜之外的不可见标签字符（U+E0000 到 U+E007F）。
+- **`content` 不经过过滤：** 它保持原样，带着其中的终端控制码和不可见字符。显示文本的一方要先清理。
 
 ## 权限与控制
 
@@ -132,7 +166,8 @@ description: 读取器产生的事件一览——每个事件来自哪一行、�
 - `depth` 即 `spawn_depth`（行中未说明时为 1）。
 - `tokens`、`tool_uses` 和 `duration_ms` 来自该行的 `usage`。
 - `background_tasks_changed.tasks[]`：`task_id`、`task_type` 和 `description`。每一行都带来完整的列表，
-  并替换上一行的列表；空列表表示没有任务在运行。没有 `task_id` 的条目会被跳过。会话文件中从不出现这一行。
+  并替换上一行的列表；空列表表示没有任务在运行。没有 `task_id` 的条目会被跳过。
+  如果一行有条目，却没有任何一个带 `task_id`，就不产生事件，上一份列表继续有效。对话记录中从不出现这一行。
 
 ## 没有任何录制覆盖的事件
 

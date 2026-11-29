@@ -6,7 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **A `background_tasks_changed` line with no entry that can be read gives no event.** A line that has entries and none with a `task_id` gave an empty list, which means that nothing runs; the line does not say that. The list before it now stays in force. An empty list comes only from a line whose list is empty.
+- The specification says three things it left out, in the five languages: how a context block of the IDE is recognized, what the advisor's call gives while it arrives, and that the deltas of a block the reader does not read still come.
+
 ### Fixed
+- **A `netstandard2.0` library that awaits or disposes a session now loads under .NET 6 or later.** It ended in a `FileNotFoundException` for `Microsoft.Bcl.AsyncInterfaces`: such a library names that assembly for `IAsyncEnumerable` and `IAsyncDisposable`, and only the `netstandard2.0` build of the package depended on it. The `net6.0` build depends on it too now. An app that targets .NET 6 or later directly, or the .NET Framework, was not affected.
+- The recorder and the privacy test find the project folder Claude Code names with a hash under any temporary folder, not only under one named `Temp`.
 - **The weekly re-recording no longer breaks the examples of the specification.** They were lines of the recordings in `fixtures/`, named by line number, and a new recording changes ids, counts and positions. The twelve recordings the pages quote are kept in `site/spec-fixtures/`, as they were at version 0.2.0. `tools/test_site_spec.py` checks each example against that copy, and checks that the recording of today still has a line with the shape of each example: the same keys and the same `type`, `subtype` or `event`.
 
 ## [0.2.0] - 2026-11-29

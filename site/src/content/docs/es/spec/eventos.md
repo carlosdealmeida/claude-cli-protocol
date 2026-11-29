@@ -56,6 +56,12 @@ Reglas que valen para todos:
   `parent_tool_use_id`; vacío si no hubo ninguno.
 - `block_delta.kind` es `text`, `thinking` o `input_json`.
 - El `block` de un `block_started` de `tool_use` tiene `input` vacío (`{}`).
+- Un bloque que el lector no lee no da `block_started`: es el caso de un `server_tool_use` que no
+  sea el advisor (una búsqueda en la web, por ejemplo). Los `block_delta` y el `block_stopped` del
+  mismo `index` salen igual, así que quien consume ignora los de un `index` que no vio empezar.
+- La llamada del advisor no tiene argumentos: después del `block_started` del `advisor_use` viene
+  un `block_delta` de `kind` `input_json` con `text` vacío. El veredicto llega entero en el
+  `block_started` del `advisor_result`, sin deltas.
 
 ## Los mensajes
 
@@ -75,7 +81,8 @@ Reglas que valen para todos:
   un terminal, una pestaña del navegador, las instrucciones del navegador o una selección del
   editor. Cada uno tiene `kind` (`terminal`, `browser-tab`, `browser-instructions` o `selection`),
   `subject` y `content`. El lector saca esos bloques del texto, así que solo aparecen aquí. Ninguna
-  grabación tiene uno: la lista viene vacía en todas.
+  grabación tiene uno: la lista viene vacía en todas. La regla está en
+  [Los bloques de contexto del IDE](#los-bloques-de-contexto-del-ide).
 - `command_echo.name` viene sin la barra.
 
 ### Los bloques
@@ -100,6 +107,45 @@ es la llamada: un bloque `server_tool_use` de nombre `advisor`. `advisor_result`
 bloque `advisor_tool_result` que viene en el mensaje del asistente, no en una línea `user`.
 `outcome` es `reviewed`, `declined` (el `stop_reason` del veredicto es `refusal`) o `unavailable`
 (con el `error_code`). `text` es `null` cuando el veredicto viene cifrado o no viene.
+
+### Los bloques de contexto del IDE
+
+El lector busca esos bloques en un mensaje que la persona escribió: una línea `user` sin `origin`, o
+con `origin.kind` igual a `human`, cuyo `content` tiene dos elementos o más y termina en un elemento
+de texto. Ese último elemento es el mensaje. Si está en blanco o es un comando (`<command-name>`),
+no se saca nada. Si no, cada elemento de texto anterior que tenga una de las formas de abajo sale de
+la lista y entra en `context`, en el orden en que vino. Un elemento que no tiene la forma exacta
+sigue siendo un `user_block` de texto, como cualquier otro.
+
+El texto del elemento se compara sin el espacio en blanco del final, y tiene que empezar y terminar
+como dice la forma:
+
+| `kind` | Forma del texto | `subject` | `content` |
+|---|---|---|---|
+| `terminal` | `<terminal name="NOMBRE">SALIDA</terminal>` | `NOMBRE` | `SALIDA`, sin un salto de línea al principio y uno al final |
+| `browser-tab` | `<browser tabGroupId="GRUPO" tabId="N">DIRECCIÓN</browser>` | el host y la ruta de la `DIRECCIÓN` | `DIRECCIÓN` |
+| `browser-instructions` | `<browser_instruction>TEXTO</browser_instruction>` | vacío | `TEXTO` |
+| `selection` | `<ide_selection>The user selected the lines A to B from RUTA:`, un salto de línea, `FRAGMENTO` y `</ide_selection>` | el nombre del archivo y `#A-B` | `FRAGMENTO` |
+
+- **`terminal`:** `NOMBRE` va hasta la primera comilla, que tiene que ir seguida de `>`.
+- **`browser-tab`:** `GRUPO` tiene de 1 a 256 caracteres, sin `:` y sin espacio en blanco; `N` tiene
+  de 1 a 16 dígitos; `DIRECCIÓN` puede estar vacía, no tiene espacio en blanco y tiene hasta 2048
+  caracteres. El `subject` de una dirección `http` o `https` es el host, más la ruta cuando no es
+  solo `/`. Para otro esquema (`file:`, `data:`, `javascript:`) y para una dirección vacía, el
+  `subject` es vacío. Un texto que no es una dirección absoluta va entero.
+- **`selection`:** la primera línea también puede ser `The user selected from RUTA:`, sin las
+  líneas, y entonces el `subject` es solo el nombre del archivo. `A` y `B` tienen de 1 a 10 dígitos.
+  La primera línea termina en `:` (un `\r` después se ignora); sin salto de línea, el `content` es
+  vacío. El nombre del archivo es lo que viene después de la última `/` de la `RUTA`, o de la última
+  `\` cuando empieza con una letra de unidad (`C:\`). Una ruta que empieza con dos barras va entera.
+- **`NOMBRE`, `GRUPO`, `DIRECCIÓN` y `RUTA` van a una etiqueta**, así que el bloque solo se reconoce
+  si cada uno no está vacío (la `DIRECCIÓN` puede), tiene hasta 4096 caracteres (el `GRUPO` y la
+  `DIRECCIÓN` tienen los límites de arriba), no tiene la marca de cierre del propio bloque y no
+  tiene ninguno de estos: carácter de control, U+2028, U+2029, control de la dirección del texto
+  (U+202A a U+202E y U+2066 a U+2069), mitad suelta de un par sustituto, o carácter de etiqueta
+  invisible (U+E0000 a U+E007F) fuera de las banderas de Inglaterra, Escocia y Gales.
+- **El `content` no se filtra:** viene como llegó, con los códigos de terminal y los caracteres
+  invisibles que tenga. Quien muestra el texto lo limpia antes.
 
 ## Permiso y control
 
@@ -139,7 +185,8 @@ bloque `advisor_tool_result` que viene en el mensaje del asistente, no en una l�
 - `tokens`, `tool_uses` y `duration_ms` vienen del `usage` de la línea.
 - `background_tasks_changed.tasks[]`: `task_id`, `task_type` y `description`. Cada línea trae la
   lista entera y sustituye a la anterior; una lista vacía quiere decir que nada corre. Una entrada
-  sin `task_id` se salta. El archivo de la sesión nunca tiene esta línea.
+  sin `task_id` se salta. Una línea que tiene entradas y ninguna con `task_id` no da evento, y la
+  lista anterior sigue valiendo. El archivo de la sesión nunca tiene esta línea.
 
 ## Los que ninguna grabación ejercita
 

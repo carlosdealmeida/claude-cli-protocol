@@ -119,9 +119,10 @@ Uma gravação é uma sessão de verdade. Nenhuma entra aqui com dado pessoal de
 usuário, pastas, e-mail ou credencial. O gravador troca a pasta, a home e o nome do usuário pelos de
 `demo` e deixa, na linha `system/init` e nas respostas de controle, só os campos conhecidos. O teste
 de privacidade (`FixturePrivacyTests`, em `libs/dotnet/tests/`) confere cada arquivo: procura uma
-pasta de usuário que não seja a de `demo`, o que pareça uma credencial (chave da Anthropic, token do
-GitHub) e um endereço de e-mail. Nenhum dos dois entende o texto da conversa: leia a gravação antes
-de mandar.
+pasta de usuário que não seja a de `demo`, uma pasta de projeto com nome em hash (a que o Claude
+Code cria sob `claude`, na pasta temporária), o que pareça uma credencial (chave da Anthropic, token
+do GitHub) e um endereço de e-mail. Nenhum dos dois entende o texto da conversa: leia a gravação
+antes de mandar.
 
 Para o teste procurar também as suas próprias palavras (seu usuário, sua empresa, suas pastas),
 escreva uma por linha em `libs/dotnet/tests/private-words.txt`. O git ignora esse arquivo.
@@ -187,7 +188,8 @@ apareceu uma vez na gravação do `queued-compact`, provavelmente num texto do m
 confirmada; o teste de privacidade agora diz em que linha e em que campo achou, sem mostrar o
 valor). As gravações daquela rodada entraram, menos as do `image`: nelas o modelo respondeu sem
 abrir a imagem com o `Read`, e a gravação anterior é a única com um resultado de ferramenta que traz
-uma imagem. Hoje 20 cenários são do `claude` 2.1.331 e o `image` é do 2.1.286.
+uma imagem. Hoje 20 cenários são do `claude` 2.1.331, o `image` é do 2.1.286 e os quatro que vieram
+do Claude Visual Chat (`bash-ansi`, `advisor`, `workflow` e `stop-task`) são do 2.1.330.
 
 **A regravação de 2026-11-28 mostrou que os exemplos da especificação no site quebravam a cada
 rodada:** eles eram linhas das gravações, apontadas pelo número da linha, e uma gravação nova troca

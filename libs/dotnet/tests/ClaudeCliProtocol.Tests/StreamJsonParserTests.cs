@@ -888,6 +888,22 @@ namespace ClaudeCliProtocol.Tests.Protocol
         }
 
         [Fact]
+        public void A_server_tool_that_is_not_the_advisor_starts_no_block_but_its_deltas_and_its_stop_come()
+        {
+            // the specification says so: a consumer ignores the deltas of an index it did not see start
+            var parser = new StreamJsonParser();
+
+            Assert.Empty(parser.Parse(
+                "{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"server_tool_use\",\"id\":\"srvtoolu_2\",\"name\":\"web_search\",\"input\":{}}},\"parent_tool_use_id\":null}"));
+            var delta = Assert.IsType<BlockDelta>(Assert.Single(parser.Parse(
+                "{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\"}},\"parent_tool_use_id\":null}")));
+            Assert.Equal((2, DeltaKind.InputJson, "{"), (delta.Index, delta.Kind, delta.Text));
+            var stopped = Assert.IsType<BlockStopped>(Assert.Single(parser.Parse(
+                "{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_stop\",\"index\":2},\"parent_tool_use_id\":null}")));
+            Assert.Equal(2, stopped.Index);
+        }
+
+        [Fact]
         public void Background_tasks_changed_with_no_entry_it_can_read_says_nothing()
         {
             var parser = new StreamJsonParser();

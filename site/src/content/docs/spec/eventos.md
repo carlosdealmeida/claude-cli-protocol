@@ -55,6 +55,12 @@ Regras que valem para todos:
   se não houve nenhum.
 - `block_delta.kind` é `text`, `thinking` ou `input_json`.
 - O `block` de um `block_started` de `tool_use` tem `input` vazio (`{}`).
+- Um bloco que o leitor não lê não dá `block_started`: é o caso de um `server_tool_use` que não seja
+  o advisor (uma busca na web, por exemplo). Os `block_delta` e o `block_stopped` do mesmo `index`
+  saem do mesmo jeito, então quem consome ignora os de um `index` que não viu começar.
+- A chamada do advisor não tem argumentos: depois do `block_started` do `advisor_use` vem um
+  `block_delta` de `kind` `input_json` com `text` vazio. O veredito chega inteiro no `block_started`
+  do `advisor_result`, sem deltas.
 
 ## As mensagens
 
@@ -74,7 +80,8 @@ Regras que valem para todos:
   terminal, uma aba do navegador, as instruções do navegador ou uma seleção do editor. Cada um tem
   `kind` (`terminal`, `browser-tab`, `browser-instructions` ou `selection`), `subject` e `content`.
   O leitor tira esses blocos do texto, então é só aqui que eles aparecem. Nenhuma gravação tem um:
-  a lista vem vazia em todas.
+  a lista vem vazia em todas. A regra está em
+  [Os blocos de contexto da IDE](#os-blocos-de-contexto-da-ide).
 - `command_echo.name` vem sem a barra.
 
 ### Os blocos
@@ -99,6 +106,45 @@ chamada: um bloco `server_tool_use` de nome `advisor`. `advisor_result` é o ver
 `advisor_tool_result` que vem na mensagem do assistente, não numa linha `user`. `outcome` é
 `reviewed`, `declined` (o `stop_reason` do veredito é `refusal`) ou `unavailable` (com o
 `error_code`). `text` é `null` quando o veredito vem cifrado ou não vem.
+
+### Os blocos de contexto da IDE
+
+O leitor procura esses blocos numa mensagem que a pessoa escreveu: uma linha `user` sem `origin`, ou
+com `origin.kind` igual a `human`, cujo `content` tem dois itens ou mais e termina num item de texto.
+Esse último item é a mensagem. Se ele estiver em branco ou for um comando (`<command-name>`), nada é
+tirado. Senão, cada item de texto antes dele que tenha uma das formas abaixo sai da lista e entra em
+`context`, na ordem em que veio. Um item que não tem a forma exata continua sendo um `user_block` de
+texto, como qualquer outro.
+
+O texto do item é comparado sem o espaço em branco do fim, e tem de começar e terminar como a forma
+diz:
+
+| `kind` | Forma do texto | `subject` | `content` |
+|---|---|---|---|
+| `terminal` | `<terminal name="NOME">SAÍDA</terminal>` | `NOME` | `SAÍDA`, sem uma quebra de linha no começo e uma no fim |
+| `browser-tab` | `<browser tabGroupId="GRUPO" tabId="N">ENDEREÇO</browser>` | o host e o caminho do `ENDEREÇO` | `ENDEREÇO` |
+| `browser-instructions` | `<browser_instruction>TEXTO</browser_instruction>` | vazio | `TEXTO` |
+| `selection` | `<ide_selection>The user selected the lines A to B from CAMINHO:`, uma quebra de linha, `TRECHO` e `</ide_selection>` | o nome do arquivo e `#A-B` | `TRECHO` |
+
+- **`terminal`:** `NOME` vai até a primeira aspa, que tem de ser seguida de `>`.
+- **`browser-tab`:** `GRUPO` tem de 1 a 256 caracteres, sem `:` e sem espaço em branco; `N` tem de 1
+  a 16 dígitos; `ENDEREÇO` pode ser vazio, não tem espaço em branco e tem até 2048 caracteres. O
+  `subject` de um endereço `http` ou `https` é o host, mais o caminho quando ele não é só `/`. Para
+  outro esquema (`file:`, `data:`, `javascript:`) e para um endereço vazio, o `subject` é vazio. Um
+  texto que não é um endereço absoluto vai inteiro.
+- **`selection`:** a primeira linha também pode ser `The user selected from CAMINHO:`, sem as linhas,
+  e aí o `subject` é só o nome do arquivo. `A` e `B` têm de 1 a 10 dígitos. A primeira linha termina
+  em `:` (um `\r` depois dele é ignorado); sem quebra de linha, o `content` é vazio. O nome do
+  arquivo é o que vem depois da última `/` do `CAMINHO`, ou da última `\` quando ele começa com uma
+  letra de unidade (`C:\`). Um caminho que começa com duas barras vai inteiro.
+- **`NOME`, `GRUPO`, `ENDEREÇO` e `CAMINHO` vão para um rótulo**, então o bloco só é reconhecido se
+  cada um deles não for vazio (o `ENDEREÇO` pode), tiver até 4096 caracteres (o `GRUPO` e o
+  `ENDEREÇO` têm os limites acima), não tiver a marca de fechamento do próprio bloco e não tiver
+  nenhum destes: caractere de controle, U+2028, U+2029, controle de direção do texto (U+202A a
+  U+202E e U+2066 a U+2069), metade solta de um par substituto, ou caractere de marca invisível
+  (U+E0000 a U+E007F) fora das bandeiras da Inglaterra, da Escócia e do País de Gales.
+- **O `content` não é filtrado:** vem como chegou, com os códigos de terminal e os caracteres
+  invisíveis que tiver. Quem mostra o texto limpa antes.
 
 ## Permissão e controle
 
@@ -139,7 +185,8 @@ chamada: um bloco `server_tool_use` de nome `advisor`. `advisor_result` é o ver
 - `tokens`, `tool_uses` e `duration_ms` vêm do `usage` da linha.
 - `background_tasks_changed.tasks[]`: `task_id`, `task_type` e `description`. Cada linha traz a
   lista inteira e substitui a anterior; uma lista vazia quer dizer que nada roda. Uma entrada sem
-  `task_id` é pulada. O arquivo da sessão nunca tem essa linha.
+  `task_id` é pulada. Uma linha que tem entradas e nenhuma com `task_id` não dá evento, e a lista
+  anterior continua valendo. O arquivo da sessão nunca tem essa linha.
 
 ## Os que nenhuma gravação exercita
 

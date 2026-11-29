@@ -55,6 +55,13 @@ Rules that hold for all of them:
   `parent_tool_use_id`; empty if there was none.
 - `block_delta.kind` is `text`, `thinking` or `input_json`.
 - The `block` of a `block_started` of `tool_use` has an empty `input` (`{}`).
+- A block the reader does not read gives no `block_started`: that is the case of a
+  `server_tool_use` other than the advisor (a web search, for example). The `block_delta` and the
+  `block_stopped` of the same `index` come all the same, so a consumer ignores those of an `index`
+  it did not see start.
+- The advisor's call has no arguments: after the `block_started` of the `advisor_use` comes a
+  `block_delta` of `kind` `input_json` with an empty `text`. The verdict comes whole in the
+  `block_started` of the `advisor_result`, with no deltas.
 
 ## The messages
 
@@ -74,7 +81,8 @@ Rules that hold for all of them:
   terminal, a browser tab, the browser instructions or an editor selection. Each one has `kind`
   (`terminal`, `browser-tab`, `browser-instructions` or `selection`), `subject` and `content`. The
   reader takes these blocks out of the text, so this is the only place they appear. No recording
-  has one: the list is empty in all of them.
+  has one: the list is empty in all of them. The rule is in
+  [The IDE's context blocks](#the-ides-context-blocks).
 - `command_echo.name` comes without the slash.
 
 ### The blocks
@@ -99,6 +107,45 @@ a `server_tool_use` block named `advisor`. `advisor_result` is the verdict, an
 `advisor_tool_result` block that comes in the assistant's message, not in a `user` line. `outcome`
 is `reviewed`, `declined` (the verdict's `stop_reason` is `refusal`) or `unavailable` (with the
 `error_code`). `text` is `null` when the verdict comes encrypted or does not come.
+
+### The IDE's context blocks
+
+The reader looks for these blocks in a message the person wrote: a `user` line with no `origin`, or
+with `origin.kind` equal to `human`, whose `content` has two items or more and ends in a text item.
+That last item is the message. If it is blank or is a command (`<command-name>`), nothing is taken
+out. Otherwise, each text item before it that has one of the forms below leaves the list and goes
+into `context`, in the order it came. An item that does not have the exact form stays a text
+`user_block`, like any other.
+
+The text of the item is compared without the white space at its end, and it has to start and end as
+the form says:
+
+| `kind` | Form of the text | `subject` | `content` |
+|---|---|---|---|
+| `terminal` | `<terminal name="NAME">OUTPUT</terminal>` | `NAME` | `OUTPUT`, without one line break at the start and one at the end |
+| `browser-tab` | `<browser tabGroupId="GROUP" tabId="N">ADDRESS</browser>` | the host and the path of `ADDRESS` | `ADDRESS` |
+| `browser-instructions` | `<browser_instruction>TEXT</browser_instruction>` | empty | `TEXT` |
+| `selection` | `<ide_selection>The user selected the lines A to B from PATH:`, a line break, `EXCERPT` and `</ide_selection>` | the file name and `#A-B` | `EXCERPT` |
+
+- **`terminal`:** `NAME` goes up to the first quote, which has to be followed by `>`.
+- **`browser-tab`:** `GROUP` has 1 to 256 characters, with no `:` and no white space; `N` has 1 to
+  16 digits; `ADDRESS` may be empty, has no white space and has up to 2048 characters. The `subject`
+  of an `http` or `https` address is the host, plus the path when it is not just `/`. For another
+  scheme (`file:`, `data:`, `javascript:`) and for an empty address, the `subject` is empty. A text
+  that is not an absolute address goes whole.
+- **`selection`:** the first line may also be `The user selected from PATH:`, without the lines, and
+  then the `subject` is the file name alone. `A` and `B` have 1 to 10 digits. The first line ends in
+  `:` (a `\r` after it is ignored); with no line break, the `content` is empty. The file name is
+  what comes after the last `/` of `PATH`, or after the last `\` when it starts with a drive letter
+  (`C:\`). A path that starts with two slashes goes whole.
+- **`NAME`, `GROUP`, `ADDRESS` and `PATH` go into a label**, so the block is only recognized if each
+  of them is not empty (`ADDRESS` may be), has up to 4096 characters (`GROUP` and `ADDRESS` have the
+  limits above), does not have the closing tag of the block itself and has none of these: a control
+  character, U+2028, U+2029, a control of the direction of the text (U+202A to U+202E and U+2066 to
+  U+2069), a lone half of a surrogate pair, or an invisible tag character (U+E0000 to U+E007F)
+  outside the flags of England, Scotland and Wales.
+- **The `content` is not filtered:** it comes as it arrived, with whatever terminal codes and
+  invisible characters it has. Whoever shows the text cleans it first.
 
 ## Permission and control
 
@@ -139,7 +186,8 @@ is `reviewed`, `declined` (the verdict's `stop_reason` is `refusal`) or `unavail
 - `tokens`, `tool_uses` and `duration_ms` come from the `usage` of the line.
 - `background_tasks_changed.tasks[]`: `task_id`, `task_type` and `description`. Each line brings
   the whole list and replaces the one before; an empty list means nothing runs. An entry without a
-  `task_id` is skipped. The session file never has this line.
+  `task_id` is skipped. A line that has entries and none with a `task_id` gives no event, and the
+  list before it stays in force. The session file never has this line.
 
 ## The ones no recording exercises
 
