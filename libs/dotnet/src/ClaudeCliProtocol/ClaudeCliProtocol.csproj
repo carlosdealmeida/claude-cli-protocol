@@ -14,7 +14,7 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>ClaudeCliProtocol</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>carlosdealmeida</Authors>
     <Description>Reads and writes the stream-json protocol of claude -p (Claude Code): typed events, commands, a session and swappable transports. Community project, not affiliated with or endorsed by Anthropic.</Description>
     <PackageTags>claude claude-code stream-json protocol cli</PackageTags>

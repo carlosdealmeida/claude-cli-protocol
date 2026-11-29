@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
 - **The advisor's blocks.** `AdvisorUseBlock` (a `server_tool_use` named `advisor`) and `AdvisorResultBlock` (an `advisor_tool_result`), with the `AdvisorOutcome` of the verdict: reviewed, declined or unavailable. Another server tool, or a verdict of a kind not known, gives no block.
 - **`BackgroundTasksChanged`,** the whole list of the tasks running in the background (`system/background_tasks_changed`), each a `BackgroundTaskEntry`. The line gave no event before.
