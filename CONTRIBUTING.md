@@ -76,7 +76,7 @@ não foram revisadas por falante nativo: correção é muito bem-vinda, e o melh
 
 - Código, nomes da API e comentários em inglês.
 - Por padrão, sem comentários. Só adicione um quando o *porquê* não for óbvio.
-- A lib não depende de nada além do que a spec permite: `System.Text.Json` e, no `netstandard2.0`,
+- A lib não depende de nada além do que a spec permite: `System.Text.Json` e
   `Microsoft.Bcl.AsyncInterfaces`.
 - Delphi: o piso é o 10.1 Berlin, então nada de variável inline nem de inferência de tipo.
 

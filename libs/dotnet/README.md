@@ -137,8 +137,9 @@ holds. An answer to a request that is not pending there writes nothing.
 ## Targets and dependencies
 
 - `netstandard2.0` and `net6.0`.
-- `System.Text.Json` 8.0.5 and, on `netstandard2.0` only, `Microsoft.Bcl.AsyncInterfaces` 8.0.0.
-  Nothing else.
+- `System.Text.Json` 8.0.5 and `Microsoft.Bcl.AsyncInterfaces` 8.0.0, on both. Nothing else. .NET 6
+  has the async interfaces itself; the package comes along there so that a `netstandard2.0` library
+  compiled against this one, which names that assembly, loads in an app on .NET 6 or later.
 
 ## Documentation
 

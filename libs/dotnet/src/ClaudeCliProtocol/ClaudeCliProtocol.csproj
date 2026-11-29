@@ -37,12 +37,12 @@
     <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
+  <!-- Microsoft.Bcl.AsyncInterfaces gives IAsyncDisposable and IAsyncEnumerable to the netstandard2.0 build. The
+       net6.0 build has them from the runtime and asks for the package all the same: a netstandard2.0 library
+       compiled against this one names that assembly, and an app on .NET 6 or later only has it (there, a few
+       lines that send the names on to the runtime) if this build depends on it. -->
   <ItemGroup>
     <PackageReference Include="System.Text.Json" Version="8.0.5" />
-  </ItemGroup>
-
-  <!-- IAsyncDisposable and IAsyncEnumerable, which net6.0 already has -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
     <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="8.0.0" />
   </ItemGroup>
 
