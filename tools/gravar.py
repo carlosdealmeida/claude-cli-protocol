@@ -97,9 +97,10 @@ def montar_trocas(pasta, home, usuario):
 
 # Claude Code 2.1.330 names the project's folder under `%TEMP%\claude` with 16 hex digits made from the
 # real working folder (older versions used the folder's slug, which the path replacements catch). Any
-# such name becomes the slug of the demo folder, in each spelling of the separator.
+# such name becomes the slug of the demo folder, in each spelling of the separator. The folder above
+# `claude` is not looked at: TEMP is whatever the machine says (C:\tmp), not always a folder named Temp.
 _PASTA_DO_PROJETO = re.compile(
-    r"(?P<antes>(?P<sep>\\\\|\\|/)temp(?P=sep)claude(?P=sep))[0-9a-f]{16}(?![0-9a-z])", re.IGNORECASE)
+    r"(?P<antes>(?P<sep>\\\\|\\|/)claude(?P=sep))[0-9a-f]{16}(?![0-9a-z])", re.IGNORECASE)
 
 
 def _trocar_texto(texto, troca):

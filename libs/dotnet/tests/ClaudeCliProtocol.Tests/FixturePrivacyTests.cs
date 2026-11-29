@@ -27,11 +27,12 @@ namespace ClaudeCliProtocol.Tests
             new Regex(@"(users[\\/-]+|home[\\/]+)(?!demo\b)\w", RegexOptions.IgnoreCase);
 
         /// <summary>
-        /// The project folder Claude Code 2.1.330 makes under <c>Temp\claude</c>: 16 hex digits derived from the
-        /// recorder's real working folder. The recordings write it as demo's slug, <c>C--demo-app</c>.
+        /// The project folder Claude Code 2.1.330 makes under <c>%TEMP%\claude</c>: 16 hex digits derived from the
+        /// recorder's real working folder. The recordings write it as demo's slug, <c>C--demo-app</c>. The folder
+        /// above <c>claude</c> is not looked at, because TEMP is not always a folder named Temp.
         /// </summary>
         private static readonly Regex ProjectHashFolder =
-            new Regex(@"temp(\\+|/)claude(\\+|/)[0-9a-f]{16}(?![0-9a-z])", RegexOptions.IgnoreCase);
+            new Regex(@"(\\+|/)claude(\\+|/)[0-9a-f]{16}(?![0-9a-z])", RegexOptions.IgnoreCase);
 
         /// <summary>What a credential looks like: an Anthropic key or a GitHub token.</summary>
         private static readonly Regex Credential =
@@ -83,12 +84,15 @@ namespace ClaudeCliProtocol.Tests
                      {
                          @"Temp\\claude\\0123456789abcdef\\s", @"Temp\claude\0123456789abcdef\s",
                          "Temp/claude/FEDCBA9876543210/s", @"Temp\\claude\\0123456789abcdef",
+                         // a TEMP that is not a folder named Temp
+                         @"C:\\tmp\\claude\\0123456789abcdef\\s", "D:/scratch/t/claude/0123456789abcdef",
                      })
                 Assert.True(ProjectHashFolder.IsMatch(text), text);
             foreach (var text in new[]
                      {
                          @"Temp\\claude\\C--demo-app\\s", @"Temp\\claude\\0123456789abcdef0\\s",
                          @"Temp\\claude\\0123456789abcde\\s", @"Temp\\other\\0123456789abcdef\\s",
+                         @"C:\\x\\.claude\\0123456789abcdef\\s", @"C:\\x\\myclaude\\0123456789abcdef\\s",
                      })
                 Assert.False(ProjectHashFolder.IsMatch(text), text);
         }
