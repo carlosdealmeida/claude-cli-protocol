@@ -76,8 +76,8 @@ the best place to start.
 
 - Code, API names and comments in English.
 - No comments by default. Add one only when the *why* is not obvious.
-- The library depends on nothing beyond what the spec allows: `System.Text.Json` and, on
-  `netstandard2.0`, `Microsoft.Bcl.AsyncInterfaces`.
+- The library depends on nothing beyond what the spec allows: `System.Text.Json` and
+  `Microsoft.Bcl.AsyncInterfaces`.
 - Delphi: the floor is 10.1 Berlin, so no inline variables and no type inference.
 
 ## Release

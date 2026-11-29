@@ -77,8 +77,8 @@ glosario es el mejor lugar para empezar.
 
 - Código, nombres de la API y comentarios en inglés.
 - Por defecto, sin comentarios. Añade uno solo cuando el *porqué* no sea obvio.
-- La biblioteca no depende de nada más allá de lo que la spec permite: `System.Text.Json` y, en
-  `netstandard2.0`, `Microsoft.Bcl.AsyncInterfaces`.
+- La biblioteca no depende de nada más allá de lo que la spec permite: `System.Text.Json` y
+  `Microsoft.Bcl.AsyncInterfaces`.
 - Delphi: el piso es 10.1 Berlin, así que nada de variables inline ni de inferencia de tipos.
 
 ## Release

@@ -286,6 +286,18 @@ namespace ClaudeCliProtocol.Tests
         }
 
         [Fact]
+        public void A_mode_or_a_model_that_is_null_is_written_as_null_and_an_empty_request_id_as_it_is()
+        {
+            // the writer does not judge these: a transport does (the process transport refuses a mode outside its list)
+            Assert.Equal("{\"type\":\"control_request\",\"request_id\":\"r1\",\"request\":{\"subtype\":\"set_permission_mode\",\"mode\":null}}",
+                         StdinWriter.Write(new SetPermissionMode(null!) { RequestId = "r1" }));
+            Assert.Equal("{\"type\":\"control_request\",\"request_id\":\"r2\",\"request\":{\"subtype\":\"set_model\",\"model\":null}}",
+                         StdinWriter.Write(new SetModel(null!) { RequestId = "r2" }));
+            Assert.Equal("{\"type\":\"control_request\",\"request_id\":\"\",\"request\":{\"subtype\":\"interrupt\"}}",
+                         StdinWriter.Write(new Interrupt { RequestId = "" }));
+        }
+
+        [Fact]
         public void Each_control_command_names_its_subtype()
         {
             Assert.Equal("initialize", new Initialize().Subtype);

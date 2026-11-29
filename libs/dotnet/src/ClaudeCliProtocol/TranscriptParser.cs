@@ -631,16 +631,20 @@ namespace ClaudeCliProtocol
                 case "task_notification":
                     return ReadTask(subtype!, root);
                 case "background_tasks_changed":
-                    return JsonHelpers.Arr(root, "tasks") is { } tasks
-                        ? new ClaudeEvent[] { new BackgroundTasksChanged(ReadBackgroundTasks(tasks)) }
+                    return JsonHelpers.Arr(root, "tasks") is { } tasks && ReadBackgroundTasks(tasks) is { } entries
+                        ? new ClaudeEvent[] { new BackgroundTasksChanged(entries) }
                         : None;
                 default:
                     return None;
             }
         }
 
-        /// <summary>The entries of a <c>background_tasks_changed</c> line, in its order; one without a <c>task_id</c> is skipped.</summary>
-        private static IReadOnlyList<BackgroundTaskEntry> ReadBackgroundTasks(JsonElement array)
+        /// <summary>
+        /// The entries of a <c>background_tasks_changed</c> line, in its order; one without a <c>task_id</c> is skipped.
+        /// Null when the line has entries and none of them can be read: an empty list would say that nothing runs,
+        /// and the line does not say that.
+        /// </summary>
+        private static IReadOnlyList<BackgroundTaskEntry>? ReadBackgroundTasks(JsonElement array)
         {
             var list = new List<BackgroundTaskEntry>();
             foreach (var task in array.EnumerateArray())
@@ -648,7 +652,7 @@ namespace ClaudeCliProtocol
                 if (JsonHelpers.Str(task, "task_id") is not { Length: > 0 } taskId) continue;
                 list.Add(new BackgroundTaskEntry(taskId, JsonHelpers.Str(task, "task_type") ?? "", JsonHelpers.Str(task, "description") ?? ""));
             }
-            return list;
+            return list.Count == 0 && array.GetArrayLength() > 0 ? null : list;
         }
 
         /// <summary>A <c>system/task_*</c> line; none without a <c>task_id</c>.</summary>

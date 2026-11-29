@@ -301,13 +301,17 @@ def test_claude_project_hash_folder_is_replaced_in_every_spelling():
            "two": "C:\\\\Users\\\\alice\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\%s\\\\s" % HASH,
            "slash": "C:/Users/alice/AppData/Local/Temp/claude/%s/s" % HASH.upper(),
            "end": r"written to C:\Users\alice\AppData\Local\Temp\claude\%s" % HASH,
-           "other": r"C:\x\claude\%s\s and C:\Temp\claude\%s0\s" % (HASH, HASH)}
+           # a TEMP that is not a folder named Temp (TEMP=C:\tmp, or D:\scratch\t)
+           "tmp": r"C:\tmp\claude\%s\s\tasks\t.output and D:/scratch/t/claude/%s" % (HASH, HASH),
+           "other": r"C:\Temp\claude\%s0\s, C:\x\.claude\%s\s, C:\x\myclaude\%s\s and C:\x\claude\other\%s"
+                    % (HASH, HASH, HASH, HASH)}
     out = gravar.higienizar_stream(obj, trocas())
     assert out["one"] == r"C:\Users\demo\AppData\Local\Temp\claude\C--demo-app\s\tasks\t.output"
     assert out["two"] == "C:\\\\Users\\\\demo\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--demo-app\\\\s"
     assert out["slash"] == "C:/Users/demo/AppData/Local/Temp/claude/C--demo-app/s"
     assert out["end"] == r"written to C:\Users\demo\AppData\Local\Temp\claude\C--demo-app"
-    assert out["other"] == obj["other"]  # not the Temp\claude folder, or not a 16-hex name
+    assert out["tmp"] == r"C:\tmp\claude\C--demo-app\s\tasks\t.output and D:/scratch/t/claude/C--demo-app"
+    assert out["other"] == obj["other"]  # not a 16-hex name, or not right under a folder named claude
     hist = gravar.higienizar_transcript(
         {"type": "user", "message": {"content": obj["one"]}}, trocas())
     assert hist["message"]["content"] == out["one"]

@@ -88,7 +88,8 @@ jobs:
       # purpose while they write). They are the library's own reading of the new recordings, so the
       # conformance tests that follow say only that the files are whole; whether the reading is still
       # right is for whoever reads the pull request. The privacy tests look for a user folder other than
-      # the demo one, a credential and an e-mail address; they do not understand the conversation.
+      # the demo one, a project folder named by a hash, a credential and an e-mail address; they do not
+      # understand the conversation.
       - name: Write the expected results again and check the recordings
         if: steps.guard.outputs.run == 'true'
         run: |

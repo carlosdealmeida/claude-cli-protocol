@@ -14,7 +14,8 @@ NOTICE = "not affiliated with or endorsed by Anthropic"
 # Target framework of the group -> exactly the packages it may depend on.
 DEPENDENCIES = {
     ".NETStandard2.0": {"System.Text.Json": "8.0.5", "Microsoft.Bcl.AsyncInterfaces": "8.0.0"},
-    "net6.0": {"System.Text.Json": "8.0.5"},
+    # net6.0 has the async interfaces itself; it brings the package for a netstandard2.0 library that names it
+    "net6.0": {"System.Text.Json": "8.0.5", "Microsoft.Bcl.AsyncInterfaces": "8.0.0"},
 }
 
 

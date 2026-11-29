@@ -7,6 +7,10 @@ namespace ClaudeCliProtocol
     /// block names (a terminal name, host and path, <c>file#A-B</c>, or empty); <paramref name="Content"/>
     /// is what the line shows when opened. <paramref name="Kind"/> is <c>terminal</c>, <c>browser-tab</c>,
     /// <c>browser-instructions</c> or <c>selection</c>.
+    /// <paramref name="Subject"/> is safe for a label: a block whose name has a control character, a hidden
+    /// character or a change of text direction is not read as a block. <paramref name="Content"/> is not
+    /// filtered: it is the text as it came, with whatever terminal escape sequences and invisible characters
+    /// it has, and whoever shows it cleans it first (<see cref="AnsiText.Strip"/> takes the escape sequences out).
     /// </summary>
     public sealed record IdeContextBlock(string Kind, string Subject, string Content);
 

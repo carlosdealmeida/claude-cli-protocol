@@ -54,6 +54,10 @@ description: 讀取器產生的事件一覽——每個事件來自哪一行、�
 - 後三者的 `message_id` 是同一 `parent_tool_use_id` 下最後一個 `message_start` 的 id；若還沒有，則為空。
 - `block_delta.kind` 為 `text`、`thinking` 或 `input_json`。
 - `tool_use` 的 `block_started` 中，`block` 的 `input` 為空（`{}`）。
+- 讀取器不讀取的區塊不會產生 `block_started`：不是 advisor 的 `server_tool_use`（例如網頁搜尋）就是這種情況。
+  同一 `index` 的 `block_delta` 與 `block_stopped` 照樣產生，所以使用端要忽略那些沒有看到開始的 `index` 的事件。
+- advisor 的呼叫沒有引數：在 `advisor_use` 的 `block_started` 之後，是一個 `kind` 為 `input_json`、`text`
+  為空的 `block_delta`。結論在 `advisor_result` 的 `block_started` 中一次給齊，沒有 delta。
 
 ## 訊息
 
@@ -71,7 +75,7 @@ description: 讀取器產生的事件一覽——每個事件來自哪一行、�
 - `user_block.context` 是 IDE 在文字之前送出的上下文區塊：終端機的輸出、瀏覽器分頁、瀏覽器指示或編輯器中的
   選取範圍。每個區塊有 `kind`（`terminal`、`browser-tab`、`browser-instructions` 或 `selection`）、
   `subject` 與 `content`。讀取器會把這些區塊從文字中取出，所以它們只出現在這裡。沒有任何錄製帶有這樣的區塊：
-  在所有錄製中這份清單都是空的。
+  在所有錄製中這份清單都是空的。規則見 [IDE 的上下文區塊](#ide-的上下文區塊)。
 - `command_echo.name` 不含斜線。
 
 ### 區塊
@@ -95,6 +99,36 @@ description: 讀取器產生的事件一覽——每個事件來自哪一行、�
 `server_tool_use` 區塊。`advisor_result` 是評審結論，也就是 `advisor_tool_result` 區塊，它出現在助理的訊息中，
 而不是 `user` 行中。`outcome` 為 `reviewed`、`declined`（結論的 `stop_reason` 為 `refusal`）或
 `unavailable`（帶 `error_code`）。當結論是加密的或沒有傳回時，`text` 為 `null`。
+
+### IDE 的上下文區塊
+
+讀取器在使用者自己寫的訊息中尋找這些區塊：沒有 `origin`、或 `origin.kind` 為 `human` 的 `user` 行，其
+`content` 有兩個項目以上，並且以一個文字項目結尾。最後這個項目就是訊息。如果它是空白的，或者是一個命令
+（`<command-name>`），就什麼都不取出。否則，在它之前的每個文字項目，只要符合下面的某一種形式，就從清單中取出，
+並依原來的順序進入 `context`。不完全符合形式的項目仍然是一個文字的 `user_block`，和其他項目一樣。
+
+比較時先去掉該項目文字結尾的空白，文字必須依形式所寫的那樣開頭與結尾：
+
+| `kind` | 文字的形式 | `subject` | `content` |
+|---|---|---|---|
+| `terminal` | `<terminal name="NAME">OUTPUT</terminal>` | `NAME` | `OUTPUT`，去掉開頭的一個換行與結尾的一個換行 |
+| `browser-tab` | `<browser tabGroupId="GROUP" tabId="N">ADDRESS</browser>` | `ADDRESS` 的主機與路徑 | `ADDRESS` |
+| `browser-instructions` | `<browser_instruction>TEXT</browser_instruction>` | 空 | `TEXT` |
+| `selection` | `<ide_selection>The user selected the lines A to B from PATH:`、一個換行、`EXCERPT` 與 `</ide_selection>` | 檔案名稱加 `#A-B` | `EXCERPT` |
+
+- **`terminal`：** `NAME` 到第一個引號為止，引號後面必須緊接 `>`。
+- **`browser-tab`：** `GROUP` 有 1 到 256 個字元，不含 `:` 與空白；`N` 有 1 到 16 位數字；`ADDRESS` 可以為空，
+  不含空白，最多 2048 個字元。`http` 或 `https` 位址的 `subject` 是主機，路徑不只是 `/` 時再加上路徑。其他
+  協定（`file:`、`data:`、`javascript:`）與空位址的 `subject` 為空。不是絕對位址的文字則原樣作為 `subject`。
+- **`selection`：** 第一行也可以是 `The user selected from PATH:`，不帶行號，這時 `subject` 只是檔案名稱。`A`
+  與 `B` 有 1 到 10 位數字。第一行以 `:` 結尾（其後的 `\r` 會被忽略）；沒有換行時，`content` 為空。檔案名稱是
+  `PATH` 中最後一個 `/` 之後的部分；當它以磁碟機代號開頭（`C:\`）時，是最後一個 `\` 之後的部分。以兩個斜線開頭
+  的路徑原樣保留。
+- **`NAME`、`GROUP`、`ADDRESS` 與 `PATH` 會進入標籤**，所以只有當它們各自不為空（`ADDRESS` 可以為空）、最多
+  4096 個字元（`GROUP` 與 `ADDRESS` 的上限見上）、不含該區塊自己的結束標記，並且不含下列任何一種時，才會辨識為
+  區塊：控制字元、U+2028、U+2029、文字方向控制字元（U+202A 到 U+202E 以及 U+2066 到 U+2069）、不成對的代理
+  字元，或者英格蘭、蘇格蘭與威爾斯旗幟之外的不可見標籤字元（U+E0000 到 U+E007F）。
+- **`content` 不經過過濾：** 它保持原樣，帶著其中的終端機控制碼與不可見字元。顯示文字的一方要先清理。
 
 ## 權限與控制
 
@@ -132,7 +166,8 @@ description: 讀取器產生的事件一覽——每個事件來自哪一行、�
 - `depth` 即 `spawn_depth`（行中未說明時為 1）。
 - `tokens`、`tool_uses` 與 `duration_ms` 來自該行的 `usage`。
 - `background_tasks_changed.tasks[]`：`task_id`、`task_type` 與 `description`。每一行都帶來完整的清單，
-  並取代上一行的清單；空清單表示沒有工作在執行。沒有 `task_id` 的項目會被略過。工作階段檔案中從不出現這一行。
+  並取代上一行的清單；空清單表示沒有工作在執行。沒有 `task_id` 的項目會被略過。
+  如果一行有項目，卻沒有任何一個帶 `task_id`，就不產生事件，上一份清單繼續有效。對話記錄中從不出現這一行。
 
 ## 沒有任何錄製涵蓋的事件
 
