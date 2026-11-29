@@ -16,7 +16,7 @@
 
 ## 状态
 
-**版本 0.1.0，2026-11-24。** .NET 库已发布到 NuGet：`dotnet add package ClaudeCliProtocol`（[nuget.org](https://www.nuget.org/packages/ClaudeCliProtocol)）。它能读写该协议，并能启动本机的 `claude -p`：事件、两个解析器、命令、会话、录制回放和 `ProcessTransport`。它在两个目标框架上通过了 `fixtures/` 中的 50 份录制。传输层使用模拟的 `claude` 进行测试；对真实的 `claude`（2.1.331，Windows）它运行过一次，发送了一条简短消息，该测试仅在明确要求时运行。网站：<https://carlosdealmeida.github.io/claude-cli-protocol/zh-cn/>，其中有协议的规范（[协议](https://carlosdealmeida.github.io/claude-cli-protocol/zh-cn/spec/protocolo/)、[事件](https://carlosdealmeida.github.io/claude-cli-protocol/zh-cn/spec/eventos/)以及另外四页）。
+**版本 0.2.0，2026-11-29。** .NET 库已发布到 NuGet：`dotnet add package ClaudeCliProtocol`（[nuget.org](https://www.nuget.org/packages/ClaudeCliProtocol)）。它能读写该协议，并能启动本机的 `claude -p`：事件、两个解析器、命令、会话、录制回放和 `ProcessTransport`。它在两个目标框架上通过了 `fixtures/` 中的 50 份录制。传输层使用模拟的 `claude` 进行测试；对真实的 `claude`（2.1.331，Windows）它运行过一次，发送了一条简短消息，该测试仅在明确要求时运行。网站：<https://carlosdealmeida.github.io/claude-cli-protocol/zh-cn/>，其中有协议的规范（[协议](https://carlosdealmeida.github.io/claude-cli-protocol/zh-cn/spec/protocolo/)、[事件](https://carlosdealmeida.github.io/claude-cli-protocol/zh-cn/spec/eventos/)以及另外四页）。
 
 ## 这里有什么
 
@@ -70,6 +70,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose
 | 6 | Delphi 库，通过同一套 fixtures |
 
 第 3、4、7 阶段在其他仓库中进行：基于本库的 Claude Visual Chat、使用它的应用程序，以及 VCL 聊天组件。
+第 3 阶段已完成：Claude Visual Chat 自其 0.12.0 版（2026-11-29）起使用本库。
 完整设计见 [docs/specs/](docs/specs/)（葡萄牙语）。
 
 ## 参与贡献

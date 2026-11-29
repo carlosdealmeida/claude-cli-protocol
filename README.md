@@ -15,7 +15,7 @@ primeiro em .NET e depois em Delphi.
 
 ## Estado
 
-**Versão 0.1.0, de 2026-11-24.** A lib .NET está no NuGet: `dotnet add package ClaudeCliProtocol`
+**Versão 0.2.0, de 2026-11-29.** A lib .NET está no NuGet: `dotnet add package ClaudeCliProtocol`
 ([nuget.org](https://www.nuget.org/packages/ClaudeCliProtocol)). Ela lê e escreve o protocolo e sobe
 o `claude -p` desta máquina: eventos, os dois parsers, comandos, sessão, replay de gravações e o
 `ProcessTransport`. Passa nas 50 gravações de `fixtures/`, nos dois targets. O transporte é testado
@@ -82,8 +82,8 @@ Para relatar uma falha, veja a [política de segurança](SECURITY.md).
 | 6 | A lib em Delphi, passando nas mesmas fixtures |
 
 As fases 3, 4 e 7 acontecem em outros repositórios: o Claude Visual Chat sobre esta lib, o
-aplicativo que o usa e o componente de chat VCL. O desenho completo está em
-[docs/specs/](docs/specs/).
+aplicativo que o usa e o componente de chat VCL. A fase 3 está feita: o Claude Visual Chat usa esta
+lib desde a versão 0.12.0 dele, de 2026-11-29. O desenho completo está em [docs/specs/](docs/specs/).
 
 ## Contribuindo
 
