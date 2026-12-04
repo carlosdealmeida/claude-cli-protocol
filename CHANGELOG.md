@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The `image` scenario asks the model to open the file with `Read`, and the recorder refuses a recording with no image in a tool result (`resultado_imagem:Read`). The weekly re-recording lost it without a word: a newer model answers from the attached image alone, and this is the only recording with such a result.
+
 ## [0.2.1] - 2026-12-03
 
 ### Changed

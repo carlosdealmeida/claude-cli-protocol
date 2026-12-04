@@ -619,6 +619,10 @@ def conferir(espera, eventos):
     if nome == "resultado_ok":
         return any(nomes.get(b.get("tool_use_id")) == arg and not b.get("is_error")
                    for _, b in _tool_results(eventos))
+    if nome == "resultado_imagem":
+        return any(nomes.get(b.get("tool_use_id")) == arg and isinstance(b.get("content"), list) and
+                   any(isinstance(c, dict) and c.get("type") == "image" for c in b["content"])
+                   for _, b in _tool_results(eventos))
     if nome == "bash_30_linhas":
         return any(nomes.get(b.get("tool_use_id")) in ("Bash", "PowerShell") and
                    len(_texto(b.get("content")).splitlines()) >= 30
