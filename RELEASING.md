@@ -22,7 +22,8 @@ Pages e a chave das fixtures.
 O que já rodou no GitHub:
 
 - **`ci.yml`: passa** nos quatro jobs (a lib .NET em Windows e Ubuntu, o site e a estrutura).
-- **`release.yml`: rodou com as tags `v0.1.0`, `v0.2.0` e `v0.2.1`, e passou em todos os passos.** Cada GitHub Release tem o `.nupkg` e o `.snupkg`, e as três versões do pacote
+- **`release.yml`: rodou com as tags `v0.1.0`, `v0.2.0` e `v0.2.1`, e passou em todos os passos.**
+  Cada GitHub Release tem o `.nupkg` e o `.snupkg`, e as três versões do pacote
   `ClaudeCliProtocol` estão no nuget.org. A 0.2.0 e a 0.2.1 apareceram no índice uns seis minutos
   depois do push da tag. Na 0.2.1 o GitHub demorou para disparar os workflows, e a tag foi apagada e
   reenviada no mesmo commit. O release rodou logo depois e de novo 25 minutos depois do primeiro
