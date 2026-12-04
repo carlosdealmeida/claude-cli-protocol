@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-03
+
 ### Changed
 - **A `background_tasks_changed` line with no entry that can be read gives no event.** A line that has entries and none with a `task_id` gave an empty list, which means that nothing runs; the line does not say that. The list before it now stays in force. An empty list comes only from a line whose list is empty.
 - The specification says three things it left out, in the five languages: how a context block of the IDE is recognized, what the advisor's call gives while it arrives, and that the deltas of a block the reader does not read still come.
