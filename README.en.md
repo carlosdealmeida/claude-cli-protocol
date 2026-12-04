@@ -15,7 +15,7 @@ that speak it, first in .NET and then in Delphi.
 
 ## Status
 
-**Version 0.2.0, of 2026-11-29.** The .NET library is on NuGet:
+**Version 0.2.1, of 2026-12-03.** The .NET library is on NuGet:
 `dotnet add package ClaudeCliProtocol`
 ([nuget.org](https://www.nuget.org/packages/ClaudeCliProtocol)). It reads and writes the protocol
 and starts the `claude -p` of this machine: events, the two parsers, commands, session, replay of
