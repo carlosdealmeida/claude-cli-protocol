@@ -606,6 +606,30 @@ def _advisor_blocos(*blocos):
     return {"type": "assistant", "message": {"content": list(blocos)}}
 
 
+def _uso_e_resultado(nome, conteudo):
+    return [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": nome, "input": {}}]}},
+            {"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "t1", "content": conteudo}]}}]
+
+
+def test_expectation_image_in_a_tool_result():
+    imagem = [{"type": "image", "source": {"type": "base64", "data": "x"}}]
+    assert gravar.conferir("resultado_imagem:Read", _uso_e_resultado("Read", imagem))
+    assert not gravar.conferir("resultado_imagem:Read", _uso_e_resultado("Bash", imagem))
+    assert not gravar.conferir("resultado_imagem:Read", _uso_e_resultado("Read", [{"type": "text", "text": "x"}]))
+    assert not gravar.conferir("resultado_imagem:Read", _uso_e_resultado("Read", "image"))
+    # the image the person attached is not the result of a tool
+    assert not gravar.conferir("resultado_imagem:Read", [{"type": "user", "message": {"content": imagem}}])
+    assert not gravar.conferir("resultado_imagem:Read", [])
+
+
+def test_the_image_scenario_asks_for_an_image_in_a_tool_result():
+    # the only recording with one: without this, a model that answers with no Read passes unnoticed
+    with open(gravar.CENARIOS, encoding="utf-8") as f:
+        cenario = [c for c in json.load(f) if c["id"] == "image"][0]
+    assert "resultado_imagem:Read" in cenario["espera"]
+
+
 def test_expectation_advisor():
     uso = {"type": "server_tool_use", "id": "srv1", "name": "advisor", "input": {}}
     resultado = {"type": "advisor_tool_result", "tool_use_id": "srv1", "content": {"type": "advisor_result"}}

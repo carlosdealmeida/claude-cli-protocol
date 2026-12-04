@@ -75,10 +75,10 @@
     "setup": {},
     "passos": [
       {"inicializar": true},
-      {"imagem": {"largura": 96, "altura": 48, "texto": "What two colors do you see? One line."}}
+      {"imagem": {"largura": 96, "altura": 48, "texto": "Use the Read tool to open the source file of this image, then tell me what two colors you see. One line."}}
     ],
     "respostas": [],
-    "espera": ["result_success"]
+    "espera": ["result_success", "resultado_imagem:Read"]
   },
   {
     "id": "commands",

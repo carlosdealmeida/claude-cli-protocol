@@ -91,7 +91,8 @@ namespace ClaudeCliProtocol.Tests.Protocol
             var events = FixtureFiles.TranscriptLines("image").SelectMany(TranscriptParser.Parse).ToList();
 
             var user = events.OfType<UserBlock>().First(u => u.Images.Count > 0);
-            Assert.Equal("What two colors do you see? One line.", Assert.IsType<TextContentBlock>(user.Block).Text);
+            Assert.Equal("Use the Read tool to open the source file of this image, then tell me what two colors you see. One line.",
+                Assert.IsType<TextContentBlock>(user.Block).Text);
             var image = Assert.Single(user.Images);
             Assert.Equal("image/png", image.MediaType);
             Assert.StartsWith("iVBOR", image.Data);

@@ -162,6 +162,9 @@ Um cenário também pode definir, no roteiro:
   `system/background_tasks_changed`, deixa-a rodar N segundos e a para com o pedido `stop_task`
   (id `stop-<passo>`).
 
+A espera `resultado_imagem:<ferramenta>` pede um resultado dessa ferramenta que traga uma imagem (é a
+do cenário `image`).
+
 Três esperas conferem essas gravações: `advisor` (um bloco `server_tool_use` de nome `advisor` e um
 bloco `advisor_tool_result`), `tarefa:<task_type>` (uma tarefa em segundo plano desse tipo, como
 `local_workflow`, e depois dela uma lista de tarefas vazia) e `tarefa_parada` (uma resposta de
@@ -188,8 +191,12 @@ apareceu uma vez na gravação do `queued-compact`, provavelmente num texto do m
 confirmada; o teste de privacidade agora diz em que linha e em que campo achou, sem mostrar o
 valor). As gravações daquela rodada entraram, menos as do `image`: nelas o modelo respondeu sem
 abrir a imagem com o `Read`, e a gravação anterior é a única com um resultado de ferramenta que traz
-uma imagem. Hoje 20 cenários são do `claude` 2.1.331, o `image` é do 2.1.286 e os quatro que vieram
+uma imagem. Hoje 20 cenários são do `claude` 2.1.331, o `image` é do 2.1.332 e os quatro que vieram
 do Claude Visual Chat (`bash-ansi`, `advisor`, `workflow` e `stop-task`) são do 2.1.330.
+
+**Na regravação de 2026-11-30 o `image` perdeu de novo o resultado com a imagem** (o modelo `haiku`
+passou a ser o 5.5, que responde só pelo anexo). Desde 2026-12-03 a mensagem do cenário pede a
+leitura do arquivo, e a espera `resultado_imagem:Read` recusa a gravação em que o modelo não o abre.
 
 **A regravação de 2026-11-28 mostrou que os exemplos da especificação no site quebravam a cada
 rodada:** eles eram linhas das gravações, apontadas pelo número da linha, e uma gravação nova troca
