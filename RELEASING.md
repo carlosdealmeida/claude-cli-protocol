@@ -14,17 +14,22 @@ A lib Delphi entra no mesmo release como um zip, a partir da fase 6.
 
 ## Estado
 
-Em 2026-11-24 saiu o primeiro release, o **0.1.0**, e em 2026-11-29 o segundo, o **0.2.0**. As
-configurações de "Uma vez só" estão feitas: o Trusted Publishing no nuget.org com o secret
-`NUGET_USER`, o relato privado de vulnerabilidades, o GitHub Pages e a chave das fixtures.
+Em 2026-11-24 saiu o primeiro release, o **0.1.0**; em 2026-11-29 o segundo, o **0.2.0**; e em
+2026-12-03 o terceiro, o **0.2.1**. As configurações de "Uma vez só" estão feitas: o Trusted
+Publishing no nuget.org com o secret `NUGET_USER`, o relato privado de vulnerabilidades, o GitHub
+Pages e a chave das fixtures.
 
 O que já rodou no GitHub:
 
 - **`ci.yml`: passa** nos quatro jobs (a lib .NET em Windows e Ubuntu, o site e a estrutura).
-- **`release.yml`: rodou duas vezes, com as tags `v0.1.0` e `v0.2.0`, e passou em todos os
-  passos.** Cada GitHub Release tem o `.nupkg` e o `.snupkg`, e as duas versões do pacote
-  `ClaudeCliProtocol` estão no nuget.org. A 0.2.0 apareceu no índice uns seis minutos depois do
-  push da tag.
+- **`release.yml`: rodou com as tags `v0.1.0`, `v0.2.0` e `v0.2.1`, e passou em todos os passos.**
+  Cada GitHub Release tem o `.nupkg` e o `.snupkg`, e as três versões do pacote
+  `ClaudeCliProtocol` estão no nuget.org. A 0.2.0 e a 0.2.1 apareceram no índice uns seis minutos
+  depois do push da tag. Na 0.2.1 o GitHub demorou para disparar os workflows, e a tag foi apagada e
+  reenviada no mesmo commit. O release rodou logo depois e de novo 25 minutos depois do primeiro
+  push, provavelmente por causa dele: a segunda vez foi recusada pelo NuGet como duplicata e só
+  trocou os anexos do GitHub Release por outros com as mesmas DLLs. Se um release não começar,
+  espere: reenviar a tag pode fazê-lo rodar duas vezes.
 - **`pages.yml`: passou** depois que o Pages foi ligado. O site está em
   <https://carlosdealmeida.github.io/claude-cli-protocol/>.
 - **`fixtures.yml`: rodou até o fim em 2026-11-25** e abriu o pull request com as gravações novas,

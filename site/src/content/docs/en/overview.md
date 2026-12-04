@@ -14,7 +14,7 @@ Community project, not affiliated with or endorsed by Anthropic.
 
 ## Status
 
-**Version 0.2.0, of 2026-11-29.** The .NET library is on NuGet:
+**Version 0.2.1, of 2026-12-03.** The .NET library is on NuGet:
 `dotnet add package ClaudeCliProtocol`
 ([nuget.org](https://www.nuget.org/packages/ClaudeCliProtocol)). It reads and writes the protocol,
 starts the `claude -p` of this machine and passes the 50 recordings of the repository. The transport
