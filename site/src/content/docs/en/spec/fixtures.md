@@ -52,13 +52,17 @@ each scenario, in `tools/cenarios.json`.
 | `advisor` | Asks for one call to the advisor, with `--advisor opus` | The `server_tool_use` and `advisor_tool_result` blocks, with the verdict encrypted |
 | `workflow` | Asks for a workflow of one phase, with one agent | `system/background_tasks_changed` with `local_workflow`, the workflow's `system/task_*` lines |
 | `stop-task` | Runs `sleep 60` in the background and sends `stop_task` two seconds later | `task_notification` with `status: stopped`, the empty list of tasks, the reply to `stop_task` |
+| `question-answered` | Asks the model two questions through `AskUserQuestion` (one single choice, with previews, and one multiple choice) and answers both | The request with the questions, the `tool_result` `Your questions have been answered: …` |
+| `question-typed` | Asks one question and answers with typed text | The `tool_result` `The user answered: …` |
+| `question-declined` | Asks one question and denies | An error `tool_result` with the message of the refusal |
 
 There are 28 recorded scenarios. The script has a 29th, `subagent-permission`, which was never
 recorded. Twenty recordings are from Claude Code 2.1.331; the `image` one is from 2.1.286, because
 in the re-recording of 2026-11-25 the model replied without opening the image, and the earlier
 recording is the only one with a tool result that carries an image.
 The ones of `bash-ansi`, `advisor`, `workflow` and `stop-task` are from 2.1.330: they were recorded in
-Claude Visual Chat and came from there.
+Claude Visual Chat and came from there. The three `question-*` ones are from 2.1.337: they were recorded in this
+repository.
 
 ## The expected result
 

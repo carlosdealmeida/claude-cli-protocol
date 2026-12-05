@@ -170,6 +170,94 @@ the form says:
 - `conflict`: `token_source` and `api_key_source`, or `null` when there is no conflict.
 - `settings_applied.has_effort` is false when `applied` has no `effort`.
 
+### A question (`AskUserQuestion`)
+
+`AskUserQuestion` is the tool the model uses to ask the person questions. It arrives like any
+permission request, a `permission_requested` with `tool_name` `AskUserQuestion`, and the `input`
+carries the questions. In the `question-answered` scenario there are two, and the request is on
+line 44:
+
+<!-- fixture: question-answered.stream.ndjson:44 -->
+```json
+{"type": "control_request", "request_id": "77fde018-913a-467b-bbea-73675b40e7ab", "request": {"subtype": "can_use_tool", "tool_name": "AskUserQuestion", "input": {"questions": [{"question": "Which database should the demo use?", "header": "Database", "options": [{"label": "PostgreSQL", "description": "Relational, with JSON", "preview": "services:\n  db:\n    image: postgres"}, "…"], "multiSelect": false}, "…"]}, "tool_use_id": "toolu_01FYTwpQK2A1atwGWdmqvmEj"}}
+```
+
+The fields of `input.questions[]` that the library reads (`ReadQuestions`):
+
+- `question`: the whole text of the question, which is also the key of its answer. It cannot be
+  empty or only blank space, and two questions cannot have the same text.
+- `header`: a short title. Empty when it is missing or is not text.
+- `multiSelect`: `true` when more than one option can be marked. Any other value, or none, is false.
+- `options[]`: the options, in order. A question with no `options` has an empty list. Each option has
+  `label` (required: text that is not empty or only blank space), `description` and `preview`. A
+  `description` or `preview` that is not text becomes null, and so does a `preview` of only blank
+  space.
+
+The texts come as `claude` sent them, not trimmed. **The reading is strict:** if one item cannot be
+read (there is no `questions` or the list is empty, an item is not an object, a `question` or a
+`label` is missing, is not text, is empty, is only blank space or has a UTF-16 surrogate with no
+partner, two questions are the same, or `options` is not a list), the whole `input` is unreadable.
+That way nobody answers only part of the questions.
+
+The result of the call goes back to the model as the `tool_result` of the tool. The reader of
+results (`ReadResult`, given the questions of the same request) tells five cases apart, by the start
+of the text:
+
+| Result | The text starts with | What the library reads |
+|---|---|---|
+| Answered with options | `Your questions have been answered: ` | the answers |
+| Answered in words | `The user answered: ` | the answers |
+| Answered in the message box | `The user responded: ` | no answers: the text has no pairs |
+| Not answered | `The user did not answer the questions.` (compared without the blank space at the ends) | the empty list |
+| Other | any other text, or empty | nothing |
+
+The first three starts are compared as they come, at the start of the text. In the
+`question-answered` scenario, the result is the first case:
+
+<!-- fixture: question-answered.stream.ndjson:48 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "Your questions have been answered: \"Which database should the demo use?\"=\"PostgreSQL\", \"Which checks should run on each commit?\"=\"Lint, Unit tests\". You can now continue with these answers in mind.", "tool_use_id": "toolu_01FYTwpQK2A1atwGWdmqvmEj"}]}}
+```
+
+In `question-typed`, where the answer was typed text, the result is the second case:
+
+<!-- fixture: question-typed.stream.ndjson:24 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user answered: \"What should the release be called?\"=\"Call it Granite, after the rock.\". Read the answers carefully…", "tool_use_id": "toolu_01XUxUoVRypXTVqxXic3CZah"}]}}
+```
+
+No recording has the third or the fourth case: their format comes from the code of the library and
+from the unit tests.
+
+**The `"question"="answer"` pairs.** After the start, the text lists the answers separated by `, `,
+each as `"` + the whole text of the question + `"="` + the answer + `"`. The library finds each
+question of the request by the mark `"question"="`, and what comes after the quote that closes the
+answer (a note, the closing sentence) is dropped. The answers come out in the order of the
+questions, one for each question the text answers. If the text cannot be deciphered (a mark appears
+twice, there is text before the first mark, no mark appears, or the request has no questions), the
+result keeps its kind and has no answers. A question with quotes, or an answer with `", "`, is
+deciphered only while the marks do not repeat; what cannot be deciphered shows up raw.
+
+**The answer to each question** is the text the host sent in `answers`: for a single choice, the
+label of the option; for a multiple choice, the labels joined by `, ` in the order they were marked;
+typed text goes as it is, not trimmed, and in a multiple choice it comes after the labels. A text of
+only blank space does not count. The library goes the other way with `SplitAnswer`: given the
+question and the answer, it gives back the labels of the options the answer holds, in order and once
+each, and the typed text (what is not a label). For a single choice, the answer is the label of an
+option or it is typed text. For a multiple choice, the library takes from the left the longest label
+that is the whole rest or is followed by `, `; what is left at the end is the typed text.
+
+**Declining** the question is a Deny with the message `The user doesn't want to proceed with this
+tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to
+the file). STOP what you are doing and wait for the user to tell you how to proceed.`, without
+`interrupt`. `claude` records it as a `tool_result` with `is_error: true` and that text
+(`question-declined` scenario, line 25). For `ReadResult`, that text is "Other".
+
+<!-- fixture: question-declined.stream.ndjson:25 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.", "is_error": true, "tool_use_id": "toolu_01WrxtSMqW8K9W1bugXWG5Q6"}]}}
+```
+
 ## Background tasks
 
 | Event | Comes from | Fields |
@@ -191,7 +279,7 @@ the form says:
 
 ## The ones no recording exercises
 
-These events come from lines the 50 recordings do not have. Their shape is in the code of the .NET
+These events come from lines the 56 recordings do not have. Their shape is in the code of the .NET
 library and in the unit tests, and it is what is here. When a recording brings them, this table is
 checked against it.
 
