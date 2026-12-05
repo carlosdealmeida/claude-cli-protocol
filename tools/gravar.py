@@ -321,10 +321,28 @@ def linhas_da_resposta(resposta, pedido, novo_id):
 
     Forms: `allow`, `allow_always`, `deny:<message>` and `modo:<mode>+allow`, which first asks
     for `set_permission_mode` (not awaited, so the reader thread never blocks) and then allows.
+    The object form `{"responder": {"<question>": "<answer>"}}` allows an `AskUserQuestion` call with
+    `answers` after the keys of its input; it refuses, with ValueError, an answer to a question the input
+    does not ask, an answer to another tool, and an input that already has `answers`.
     """
     req = pedido.get("request") or {}
     entrada = req.get("input", {})
     antes = []
+    if isinstance(resposta, dict):
+        respostas = resposta.get("responder")
+        if list(resposta) != ["responder"] or not isinstance(respostas, dict):
+            raise ValueError("resposta desconhecida: " + json.dumps(resposta))
+        if req.get("tool_name") != "AskUserQuestion":
+            raise ValueError("responder so vale para AskUserQuestion: " + str(req.get("tool_name")))
+        if "answers" in entrada:
+            raise ValueError("o input ja tem answers")
+        perguntas = {q.get("question") for q in entrada.get("questions") or [] if isinstance(q, dict)}
+        for pergunta in respostas:
+            if pergunta not in perguntas:
+                raise ValueError("pergunta nao feita: " + pergunta)
+        corpo = {"behavior": "allow", "updatedInput": dict(entrada, answers=respostas)}
+        return [{"type": "control_response", "response": {
+            "subtype": "success", "request_id": pedido.get("request_id"), "response": corpo}}]
     if resposta.startswith("modo:") and resposta.endswith("+allow"):
         modo = resposta[len("modo:"):-len("+allow")]
         antes.append({"type": "control_request", "request_id": novo_id(),
@@ -408,7 +426,8 @@ class Gravacao:
             resposta = self.respostas[-1]
         else:
             resposta = "allow"
-        log("pedido %s -> %s" % (req.get("tool_name"), resposta.split(":")[0]))
+        log("pedido %s -> %s" % (req.get("tool_name"),
+                                 "responder" if isinstance(resposta, dict) else resposta.split(":")[0]))
         for linha in linhas_da_resposta(resposta, obj, lambda: "mode-resp-%d" % next(self._ids_de_modo)):
             self.enviar(linha)
 
@@ -592,6 +611,23 @@ def _recusa(ev):
     return False
 
 
+PERGUNTA_PREFIXOS = {"rotulos": "Your questions have been answered:", "livre": "The user answered:"}
+
+
+def _pergunta(nome, arg, eventos, nomes):
+    """The `pergunta_respondida:<rotulos|livre>` and `pergunta_recusada` expectations, on an AskUserQuestion call."""
+    if nome == "pergunta_recusada":
+        return any(_recusa(ev) and any(b.get("type") == "tool_result" and
+                                       nomes.get(b.get("tool_use_id")) == "AskUserQuestion" for b in _blocos(ev))
+                   for ev in eventos if ev.get("type") == "user")
+    prefixo = PERGUNTA_PREFIXOS.get(arg)
+    if prefixo is None:
+        raise ValueError("espera desconhecida: " + nome + ":" + arg)
+    return any(nomes.get(b.get("tool_use_id")) == "AskUserQuestion" and not b.get("is_error") and
+               _texto(b.get("content")).startswith(prefixo)
+               for _, b in _tool_results(eventos))
+
+
 def conferir(espera, eventos):
     """Return True when the expectation holds."""
     nomes = _nomes_por_id(eventos)
@@ -619,6 +655,8 @@ def conferir(espera, eventos):
     if nome == "resultado_ok":
         return any(nomes.get(b.get("tool_use_id")) == arg and not b.get("is_error")
                    for _, b in _tool_results(eventos))
+    if nome in ("pergunta_respondida", "pergunta_recusada"):
+        return _pergunta(nome, arg, eventos, nomes)
     if nome == "resultado_imagem":
         return any(nomes.get(b.get("tool_use_id")) == arg and isinstance(b.get("content"), list) and
                    any(isinstance(c, dict) and c.get("type") == "image" for c in b["content"])

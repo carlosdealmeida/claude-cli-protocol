@@ -231,6 +231,21 @@ Tres decisiones, en una `control_response` de `success` con el `request_id` de l
 El mensaje llega al modelo como el texto de un `tool_result` con `is_error: true`. En el escenario
 `denied`, el modelo lee el mensaje y explica en el `result` que no creó el archivo.
 
+**Responder una pregunta**: `AskUserQuestion` pregunta por la misma solicitud de permiso (ver
+[Eventos](../eventos/#una-pregunta-askuserquestion)), y la respuesta es un Permitir con el objeto
+`answers` después del `input`, que vuelve tal como llegó. La clave de cada respuesta es el texto
+entero de la pregunta. En el escenario `question-answered`, la solicitud de la línea 44 tiene dos
+preguntas, y la línea para el stdin responde a las dos:
+
+<!-- stdin -->
+```json
+{"type":"control_response","response":{"subtype":"success","request_id":"77fde018-913a-467b-bbea-73675b40e7ab","response":{"behavior":"allow","updatedInput":{"questions":[{"question":"Which database should the demo use?","header":"Database","options":[{"label":"PostgreSQL","description":"Relational, with JSON","preview":"services:\n  db:\n    image: postgres"},{"label":"SQLite","description":"One file, no server","preview":"DATABASE_URL=sqlite:///demo.db"},{"label":"MySQL","description":"Relational, widely hosted"}],"multiSelect":false},{"question":"Which checks should run on each commit?","header":"Checks","options":[{"label":"Unit tests","description":"Fast, run locally"},{"label":"Lint","description":"Style and simple bugs"},{"label":"Build","description":"Compiles every project"}],"multiSelect":true}],"answers":{"Which database should the demo use?":"PostgreSQL","Which checks should run on each commit?":"Lint, Unit tests"}}}}}
+```
+
+`claude` devuelve las respuestas al modelo en el `tool_use_result` de la línea 48, y el texto del
+`tool_result` las repite. Rechazar la pregunta es un Denegar, con el mensaje que `claude` espera
+(ver [Eventos](../eventos/#una-pregunta-askuserquestion)).
+
 :::note[Salir del modo plan]
 El fin de un plan es una solicitud de permiso de `ExitPlanMode`. Para salir del modo plan y seguir
 con el plan, el grabador manda primero un `set_permission_mode` al modo siguiente (`acceptEdits` en
@@ -253,12 +268,25 @@ cambiado con el permiso dado al primero.
 En la biblioteca:
 
 - **el comando de respuesta (`AnswerPermission`) no tiene campo para el `input`** ni para las
-  sugerencias: solo el id, la decisión y el mensaje;
+  sugerencias: solo el id, la decisión, el mensaje y, en una pregunta, las respuestas (`Answers`);
 - **quien escribe en el stdin arma la respuesta con la solicitud que él mismo leyó** del stdout,
   guardada en un libro de solicitudes (`PermissionLedger`);
 - **cada solicitud se responde una vez.** Responder saca la solicitud del libro. También sale cuando
   `claude` la cancela, cuando llega el `tool_result` de su llamada y cuando el turno termina. Un id
-  que no está pendiente (ya respondido, cancelado, resuelto o desconocido) no escribe nada.
+  que no está pendiente (ya respondido, cancelado, resuelto o desconocido) no escribe nada;
+- **quien responde a una pregunta solo añade `answers`.** El `input` sigue siendo el de la solicitud,
+  y el escritor pone el `answers` después de él. La biblioteca comprueba las respuestas **antes de
+  sacar la solicitud del libro** (el `TryTake` del libro y el escritor usan la misma comprobación).
+  Rechaza, con una `ArgumentException`, y la solicitud sigue pendiente, cuando:
+  - la decisión no es Permitir (un Denegar o un Permitir siempre no lleva respuestas);
+  - la herramienta de la solicitud no es `AskUserQuestion`;
+  - el `input` de la solicitud no tiene preguntas legibles, o ya trae un `answers`;
+  - una respuesta cita una pregunta que la solicitud no hizo (el texto se compara entero), o dos
+    respuestas citan la misma pregunta;
+  - una respuesta está vacía o es solo espacios;
+  - una respuesta tiene un sustituto UTF-16 suelto (la mitad de un par, por ejemplo un emoji
+    cortado), que no se puede escribir en UTF-8;
+  - las respuestas suman más de 32.768 caracteres, el tope de `claude`.
 
 Desde la 2.1.321, `AskUserQuestion` deniega la respuesta de un host que toca el `input` (campo
 `afkTimeoutMs`). Con la regla, eso no ocurre.

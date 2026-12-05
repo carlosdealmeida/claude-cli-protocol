@@ -6,17 +6,32 @@ esperado.
 
 ## Estado
 
-A pasta tem 50 gravações: 25 cenários, dois arquivos cada. Vinte e um cenários foram gravados pelo
+A pasta tem 56 gravações: 28 cenários, dois arquivos cada. Vinte e um cenários foram gravados pelo
 `tools/gravar.py` do [Claude Visual Chat](https://github.com/carlosdealmeida/claude-visual-chat) e
 copiados de lá, byte a byte, do commit `16809aa`, em 2026-11-22. Quatro (`bash-ansi`, `advisor`,
 `workflow` e `stop-task`) vieram do mesmo repositório em 2026-11-27, do commit `c67e42b`, gravados
-com o Claude Code 2.1.330. Cada gravação tem ao lado o seu resultado esperado (`.expected.json`),
-50 arquivos gerados pela lib .NET.
+com o Claude Code 2.1.330. Três (`question-answered`, `question-typed` e `question-declined`, da
+ferramenta `AskUserQuestion`) foram gravados aqui em 2026-12-04, com o Claude Code 2.1.337. Cada
+gravação tem ao lado o seu resultado esperado (`.expected.json`), 56 arquivos gerados pela lib .NET.
 
 Os cenários: `edit`, `bash`, `subagent`, `error`, `denied`, `interrupted`, `mode-and-model`,
 `image`, `commands`, `effort`, `plan`, `plan-auto`, `plan-feedback`, `queued`, `hook-blocked`,
 `queued-compact`, `error-long`, `error-wrapped`, `denied-long`, `hook-ask`, `seguranca`,
-`bash-ansi`, `advisor`, `workflow` e `stop-task`.
+`bash-ansi`, `advisor`, `workflow`, `stop-task`, `question-answered`, `question-typed` e
+`question-declined`.
+
+Os três últimos foram gravados em 2026-12-04, com o Claude Code 2.1.337, e respondem a um pedido
+de `AskUserQuestion`:
+
+- `question-answered`: duas perguntas (uma de escolha única, com prévias, e uma de escolha
+  múltipla), respondidas com `{"responder": {...}}`. O resultado começa por
+  `Your questions have been answered:`.
+- `question-typed`: uma pergunta, respondida com um texto livre. O resultado começa por
+  `The user answered:`.
+- `question-declined`: uma pergunta, recusada com `deny`. O `claude` grava a recusa como um
+  `tool_result` de erro com este texto exato: `The user doesn't want to proceed with this tool
+  use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to
+  the file). STOP what you are doing and wait for the user to tell you how to proceed.`
 
 Em 2026-11-27 a gravação `subagent` foi higienizada de novo (`--re-higienizar`): ela tinha a pasta
 de projeto que o Claude Code 2.1.330 passou a criar sob `Temp\claude` com 16 dígitos hexadecimais
@@ -51,7 +66,7 @@ de uma linguagem só.
 Um evento por linha do arquivo, para uma mudança aparecer como uma linha no diff.
 
 **Os nomes são os dos arquivos.** Os nomes de evento e de campo deste formato são os que aparecem
-nos 50 arquivos esperados, e são eles a referência, não os nomes do stream. Alguns diferem do que
+nos 56 arquivos esperados, e são eles a referência, não os nomes do stream. Alguns diferem do que
 o `claude` escreve: `working_directory` é o `cwd` da linha `system/init`, e `claude_version` é o
 `claude_code_version`. Uma lib em outra linguagem copia os nomes daqui.
 
@@ -92,7 +107,7 @@ eventos que nenhuma gravação exercita (lista abaixo) numa seção à parte. O 
 
 ### De onde vêm e o que provam
 
-Os 50 arquivos foram escritos pela própria lib .NET. Por isso, passar neles prova duas coisas e
+Os 56 arquivos foram escritos pela própria lib .NET. Por isso, passar neles prova duas coisas e
 só essas: que as duas builds da lib (`net6.0` e `netstandard2.0`) dão o mesmo resultado, e que uma
 mudança de comportamento aparece como diferença. Não prova, sozinho, que cada campo está certo.
 Três cenários (`edit`, `denied` e `mode-and-model`) foram conferidos por fora, com um script que
@@ -148,7 +163,7 @@ de `demo`, e a linha `system/init` fica só com os campos conhecidos. **Gravar u
 Depois de gravar, escreva de novo o resultado esperado (o comando com `CCP_UPDATE_EXPECTED=1`,
 acima), leia o diff das gravações e dos esperados e rode os testes.
 
-O roteiro tem 26 cenários, e 25 têm gravação. O `subagent-permission` está no roteiro e nunca foi
+O roteiro tem 29 cenários, e 28 têm gravação. O `subagent-permission` está no roteiro e nunca foi
 gravado.
 
 Um cenário também pode definir, no roteiro:

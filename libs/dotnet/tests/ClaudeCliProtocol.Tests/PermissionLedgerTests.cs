@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Text.Json;
 using Xunit;
@@ -53,7 +54,7 @@ namespace ClaudeCliProtocol.Tests
 
             Assert.False(ledger.TryTake("other", out var taken));
             Assert.Null(taken);
-            Assert.False(ledger.TryTake(null!, out _));
+            Assert.False(ledger.TryTake((string)null!, out _));
             Assert.Single(ledger.Pending);
         }
 
@@ -166,6 +167,76 @@ namespace ClaudeCliProtocol.Tests
             Assert.Equal(JsonSerializer.Serialize(sent.GetProperty("input")), JsonSerializer.Serialize(taken!.Input));
             Assert.Equal(JsonSerializer.Serialize(sent.GetProperty("permission_suggestions")),
                 JsonSerializer.Serialize(taken.Suggestions!.Value));
+        }
+
+        private const string QuestionInput =
+            "{\"questions\":[{\"question\":\"Which one?\",\"options\":[{\"label\":\"A\"},{\"label\":\"B\"}]}]}";
+
+        private static PermissionRequested Question(string requestId) =>
+            new PermissionRequested(requestId, "AskUserQuestion", "AskUserQuestion", null, "toolu_q", J(QuestionInput), null);
+
+        private static AnswerPermission Answered(string requestId, string question, string answer) =>
+            new AnswerPermission(requestId, PermissionDecision.Allow) { Answers = new[] { new QuestionAnswer(question, answer) } };
+
+        [Fact]
+        public void A_wrong_answer_leaves_the_request_pending()
+        {
+            var ledger = new PermissionLedger();
+            ledger.Observe(Question("q1"));
+
+            var error = Assert.Throws<ArgumentException>(() => ledger.TryTake(Answered("q1", "Not asked?", "A"), out _));
+
+            Assert.Equal("answer", error.ParamName);
+            Assert.Equal("q1", Assert.Single(ledger.Pending).RequestId);
+            Assert.True(ledger.TryTake(Answered("q1", "Which one?", "A"), out var taken));
+            Assert.Equal("q1", taken!.RequestId);
+            Assert.Empty(ledger.Pending);
+        }
+
+        [Fact]
+        public void An_answer_with_a_lone_surrogate_leaves_the_request_pending()
+        {
+            var ledger = new PermissionLedger();
+            ledger.Observe(Question("q1"));
+
+            Assert.Throws<ArgumentException>(() => ledger.TryTake(Answered("q1", "Which one?", "x\uD83D"), out _));
+
+            Assert.Equal("q1", Assert.Single(ledger.Pending).RequestId);
+            Assert.True(ledger.TryTake(Answered("q1", "Which one?", "x\U0001F642"), out _));
+        }
+
+        [Fact]
+        public void An_unreadable_input_refuses_answers_with_an_argument_exception_and_stays_pending()
+        {
+            var ledger = new PermissionLedger();
+            ledger.Observe(new PermissionRequested("q2", "AskUserQuestion", "AskUserQuestion", null, "toolu_q2",
+                J("{\"questions\":[{\"question\":\"Q\\ud800\",\"options\":[]}]}"), null));
+
+            Assert.Throws<ArgumentException>(() => ledger.TryTake(Answered("q2", "Q\uD800", "A"), out _));
+
+            Assert.Single(ledger.Pending);
+        }
+
+        [Fact]
+        public void An_unknown_request_is_false_without_a_check()
+        {
+            var ledger = new PermissionLedger();
+            ledger.Observe(Question("q1"));
+
+            Assert.False(ledger.TryTake(Answered("other", "Not asked?", "A"), out var taken));
+
+            Assert.Null(taken);
+            Assert.Single(ledger.Pending);
+        }
+
+        [Fact]
+        public void An_answer_without_answers_takes_the_request_as_always()
+        {
+            var ledger = new PermissionLedger();
+            ledger.Observe(Question("q1"));
+
+            Assert.True(ledger.TryTake(new AnswerPermission("q1", PermissionDecision.Deny), out _));
+            Assert.Empty(ledger.Pending);
         }
     }
 }

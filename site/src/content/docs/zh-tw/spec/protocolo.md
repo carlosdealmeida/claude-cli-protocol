@@ -45,26 +45,26 @@ claude -p --input-format stream-json --output-format stream-json --verbose
 
 ## 行的類型
 
-在 25 份 stdout 錄製（`fixtures/*.stream.ndjson`）中的數量：
+在 28 份 stdout 錄製（`fixtures/*.stream.ndjson`）中的數量：
 
 | `type` | 子類型 | 錄製中出現次數 | 意義 |
 |---|---|---:|---|
-| `system` | `init` | 33 | 一輪對話的開始：工作階段、模型、資料夾、模式、版本 |
-| `system` | `status` | 74 | `claude` 正在做什麼（`requesting`、`compacting`、`null`）以及模式 |
+| `system` | `init` | 36 | 一輪對話的開始：工作階段、模型、資料夾、模式、版本 |
+| `system` | `status` | 80 | `claude` 正在做什麼（`requesting`、`compacting`、`null`）以及模式 |
 | `system` | `thinking_tokens` | 30 | `claude` 在正在抵達的區塊中到目前為止思考了多少權杖 |
 | `system` | `task_started`、`task_progress`、`task_updated`、`task_notification` | 15 | 一個背景工作：子智慧體、命令或 workflow |
 | `system` | `compact_boundary` | 2 | 對話被壓縮了 |
 | `system` | `informational` | 1 | `claude` 對自身工作的通知（例如某個掛鉤攔下了提示） |
 | `system` | `background_tasks_changed` | 6 | 每次變化時的完整背景工作清單 |
-| `stream_event` | `message_start` | 61 | 一則回覆開始抵達 |
-| `stream_event` | `content_block_start`、`content_block_delta`、`content_block_stop` | 1,100 | 回覆的各個區塊，一段一段地 |
-| `stream_event` | `message_delta`、`message_stop` | 122 | 回覆結束。程式庫不讀取 |
-| `assistant` | | 97 | 回覆中一個完整的區塊 |
-| `user` | | 48 | 回到模型的內容：工具結果、`claude` 自己寫的文字 |
-| `control_request` | `can_use_tool` | 20 | 一個權限請求 |
+| `stream_event` | `message_start` | 67 | 一則回覆開始抵達 |
+| `stream_event` | `content_block_start`、`content_block_delta`、`content_block_stop` | 1,198 | 回覆的各個區塊，一段一段地 |
+| `stream_event` | `message_delta`、`message_stop` | 134 | 回覆結束。程式庫不讀取 |
+| `assistant` | | 102 | 回覆中一個完整的區塊 |
+| `user` | | 51 | 回到模型的內容：工具結果、`claude` 自己寫的文字 |
+| `control_request` | `can_use_tool` | 23 | 一個權限請求 |
 | `control_cancel_request` | | 1 | `claude` 放棄了一個權限請求 |
-| `control_response` | `success` | 41 | 對宿主發出的控制請求的回覆 |
-| `result` | `success`、`error_during_execution` | 33 | 一輪對話的結束 |
+| `control_response` | `success` | 44 | 對宿主發出的控制請求的回覆 |
+| `result` | `success`、`error_during_execution` | 36 | 一輪對話的結束 |
 
 有些行程式庫會讀取，但沒有任何錄製包含。在 `system` 中：`api_retry`、`hook_started`、`hook_response`、
 `commands_changed`、`bridge_state`、`local_command`、`per_turn_effort_changed`、
@@ -73,7 +73,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose
 
 ## 一輪對話的開始：`system/init`
 
-`system/init` 行開啟的是每一輪對話，而不是每個處理程序。在 25 份錄製中，`system/init` 和 `result`
+`system/init` 行開啟的是每一輪對話，而不是每個處理程序。在 28 份錄製中，`system/init` 和 `result`
 一對一交替出現。
 
 <!-- fixture: edit.stream.ndjson:2 -->
@@ -204,8 +204,8 @@ advisor 是一個伺服器端工具。呼叫是一個名為 `advisor` 的 `serve
 Claude Code 也會把每個工作階段寫入磁碟上的 `.jsonl` 檔（「對話記錄」）。它不是 stdout：它是另一種格式，
 有不同的行，用來讀取已經發生的對話。
 
-- **類型：** `user`、`assistant`、`system` 與 `attachment`。在 25 份錄製（`fixtures/*.transcript.jsonl`）
-  中出現了 `user`（84）、`assistant`（95）、帶 `compact_boundary`（2）與 `informational`（1）的 `system`，
+- **類型：** `user`、`assistant`、`system` 與 `attachment`。在 28 份錄製（`fixtures/*.transcript.jsonl`）
+  中出現了 `user`（90）、`assistant`（100）、帶 `compact_boundary`（2）與 `informational`（1）的 `system`，
   以及一個 `queued_command` 的 `attachment`（1）。
 - **名稱不同。** 工具的結構化結果是 `toolUseResult`，而不是 `tool_use_result`；工作階段 id 是
   `sessionId`；壓縮的中繼資料可能是 `compactMetadata`，帶有 `preTokens` 和 `postTokens`。

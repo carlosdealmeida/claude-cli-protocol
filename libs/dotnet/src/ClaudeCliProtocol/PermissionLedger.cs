@@ -5,7 +5,7 @@ namespace ClaudeCliProtocol
 {
     /// <summary>
     /// The permission requests the claude sent and nobody answered yet. Whoever writes an answer to the claude's
-    /// stdin takes the request from here (<see cref="TryTake"/>) and builds the answer from it
+    /// stdin takes the request from here (<see cref="TryTake(string, out PermissionRequested)"/>) and builds the answer from it
     /// (<see cref="StdinWriter.Write(AnswerPermission, PermissionRequested)"/>), so the tool's input and the
     /// permission suggestions are always the ones the claude sent. Taking removes the request: a second answer to
     /// the same request finds nothing. Thread-safe.
@@ -73,6 +73,31 @@ namespace ClaudeCliProtocol
                     request = null;
                     return false;
                 }
+                request = _pending[index];
+                _pending.RemoveAt(index);
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Takes the request an answer is for out, like <see cref="TryTake(string, out PermissionRequested)"/>, but
+        /// first checks the answer against the request, inside the same lock: the host only adds answer text to
+        /// questions that exist. An answer that does not fit throws <see cref="ArgumentException"/> (parameter
+        /// <c>answer</c>) and the request stays pending. An unknown request is false, without a check.
+        /// </summary>
+        public bool TryTake(AnswerPermission answer, out PermissionRequested? request)
+        {
+            if (answer == null) throw new ArgumentNullException(nameof(answer));
+            lock (_gate)
+            {
+                var requestId = answer.RequestId;
+                var index = requestId == null ? -1 : _pending.FindIndex(p => p.RequestId == requestId);
+                if (index < 0)
+                {
+                    request = null;
+                    return false;
+                }
+                AskUserQuestion.CheckAnswers(answer, _pending[index]);
                 request = _pending[index];
                 _pending.RemoveAt(index);
                 return true;

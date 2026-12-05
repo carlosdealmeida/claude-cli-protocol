@@ -48,26 +48,26 @@ Los opcionales (`--resume`, `--model`, `--effort`) y la comprobación de cada va
 
 ## Los tipos de línea
 
-Recuento en las 25 grabaciones del stdout (`fixtures/*.stream.ndjson`):
+Recuento en las 28 grabaciones del stdout (`fixtures/*.stream.ndjson`):
 
 | `type` | Subtipo | En las grabaciones | Qué es |
 |---|---|---:|---|
-| `system` | `init` | 33 | El comienzo de un turno: sesión, modelo, carpeta, modo, versión |
-| `system` | `status` | 74 | Qué está haciendo `claude` (`requesting`, `compacting`, `null`) y el modo |
+| `system` | `init` | 36 | El comienzo de un turno: sesión, modelo, carpeta, modo, versión |
+| `system` | `status` | 80 | Qué está haciendo `claude` (`requesting`, `compacting`, `null`) y el modo |
 | `system` | `thinking_tokens` | 30 | Cuántos tokens ha pensado `claude` hasta ahora en el bloque que está llegando |
 | `system` | `task_started`, `task_progress`, `task_updated`, `task_notification` | 15 | Una tarea en segundo plano: un subagente, un comando o un workflow |
 | `system` | `compact_boundary` | 2 | La conversación se compactó |
 | `system` | `informational` | 1 | Un aviso de `claude` sobre su propio trabajo (un hook que bloqueó el prompt, por ejemplo) |
 | `system` | `background_tasks_changed` | 6 | La lista entera de las tareas en segundo plano, en cada cambio |
-| `stream_event` | `message_start` | 61 | Una respuesta empezó a llegar |
-| `stream_event` | `content_block_start`, `content_block_delta`, `content_block_stop` | 1.100 | Los bloques de la respuesta, trozo a trozo |
-| `stream_event` | `message_delta`, `message_stop` | 122 | El fin de la respuesta. La biblioteca no los lee |
-| `assistant` | | 97 | Un bloque entero de la respuesta |
-| `user` | | 48 | Lo que vuelve al modelo: el resultado de una herramienta, un texto de `claude` |
-| `control_request` | `can_use_tool` | 20 | Una solicitud de permiso |
+| `stream_event` | `message_start` | 67 | Una respuesta empezó a llegar |
+| `stream_event` | `content_block_start`, `content_block_delta`, `content_block_stop` | 1.198 | Los bloques de la respuesta, trozo a trozo |
+| `stream_event` | `message_delta`, `message_stop` | 134 | El fin de la respuesta. La biblioteca no los lee |
+| `assistant` | | 102 | Un bloque entero de la respuesta |
+| `user` | | 51 | Lo que vuelve al modelo: el resultado de una herramienta, un texto de `claude` |
+| `control_request` | `can_use_tool` | 23 | Una solicitud de permiso |
 | `control_cancel_request` | | 1 | `claude` desistió de una solicitud de permiso |
-| `control_response` | `success` | 41 | La respuesta a una solicitud de control del host |
-| `result` | `success`, `error_during_execution` | 33 | El fin de un turno |
+| `control_response` | `success` | 44 | La respuesta a una solicitud de control del host |
+| `result` | `success`, `error_during_execution` | 36 | El fin de un turno |
 
 Hay líneas que la biblioteca lee y que ninguna grabación tiene. En `system`: `api_retry`,
 `hook_started`, `hook_response`, `commands_changed`, `bridge_state`, `local_command`,
@@ -78,7 +78,7 @@ no grabados.
 
 ## El comienzo del turno: `system/init`
 
-Una línea `system/init` abre cada turno, no cada proceso. En las 25 grabaciones, los `system/init`
+Una línea `system/init` abre cada turno, no cada proceso. En las 28 grabaciones, los `system/init`
 y los `result` se alternan, uno a uno.
 
 <!-- fixture: edit.stream.ndjson:2 -->
@@ -225,8 +225,8 @@ las abrió: en el escenario `subagent`, el `task_notification` llega en la líne
 Claude Code también graba cada sesión en disco, en un `.jsonl` (el "archivo de la sesión"). No es el
 stdout: es otro formato, con otras líneas, y sirve para leer una conversación que ya ocurrió.
 
-- **Los tipos:** `user`, `assistant`, `system` y `attachment`. En las 25 grabaciones
-  (`fixtures/*.transcript.jsonl`) aparecen `user` (84), `assistant` (95), `system` con
+- **Los tipos:** `user`, `assistant`, `system` y `attachment`. En las 28 grabaciones
+  (`fixtures/*.transcript.jsonl`) aparecen `user` (90), `assistant` (100), `system` con
   `compact_boundary` (2) e `informational` (1), y un `attachment` de `queued_command` (1).
 - **Los nombres cambian.** El resultado estructurado de la herramienta es `toolUseResult`, no
   `tool_use_result`; el id de la sesión es `sessionId`; los metadatos de la compactación pueden

@@ -152,6 +152,77 @@ description: 讀取器產生的事件一覽——每個事件來自哪一行、�
 - `conflict`：`token_source` 與 `api_key_source`；沒有衝突時為 `null`。
 - `applied` 中沒有 `effort` 時，`settings_applied.has_effort` 為假。
 
+### 一個問題（`AskUserQuestion`）
+
+`AskUserQuestion` 是模型向使用者提問的工具。它像任何權限請求一樣抵達，即 `tool_name` 為 `AskUserQuestion` 的
+`permission_requested`，`input` 中帶有這些問題。在 `question-answered` 情境中有兩個問題，請求在第 44 行：
+
+<!-- fixture: question-answered.stream.ndjson:44 -->
+```json
+{"type": "control_request", "request_id": "77fde018-913a-467b-bbea-73675b40e7ab", "request": {"subtype": "can_use_tool", "tool_name": "AskUserQuestion", "input": {"questions": [{"question": "Which database should the demo use?", "header": "Database", "options": [{"label": "PostgreSQL", "description": "Relational, with JSON", "preview": "services:\n  db:\n    image: postgres"}, "…"], "multiSelect": false}, "…"]}, "tool_use_id": "toolu_01FYTwpQK2A1atwGWdmqvmEj"}}
+```
+
+程式庫讀取的 `input.questions[]` 的欄位（`ReadQuestions`）：
+
+- `question`：問題的完整文字，同時也是它的回答的鍵。不能為空或只有空白，兩個問題的文字不能相同。
+- `header`：簡短的標題。缺少或不是文字時為空。
+- `multiSelect`：可以標記多個選項時為 `true`。其他任何值，或缺少，都視為假。
+- `options[]`：選項，依順序排列。沒有 `options` 的問題得到空清單。每個選項有 `label`（必填：不能為空，也不能只有
+  空白）、`description` 和 `preview`。不是文字的 `description` 或 `preview` 變為空值，只有空白的 `preview` 也是。
+
+文字按 `claude` 送出的樣子原樣給出，不去掉空白。**讀取是嚴格的：** 只要有一項讀不出來（沒有 `questions` 或清單
+為空、某一項不是物件、缺少 `question` 或某個 `label`，或它不是文字、為空、只有空白或含有沒有配對的 UTF-16 代理項，
+兩個問題相同，或 `options` 不是清單），整個 `input` 就無法讀取。這樣就不會有人只回答一部分問題。
+
+呼叫的結果會作為該工具的 `tool_result` 回到模型。結果讀取器（`ReadResult`，需要同一個請求的問題）依文字的開頭區分
+五種情況：
+
+| 結果 | 文字的開頭 | 程式庫讀取的內容 |
+|---|---|---|
+| 以選項回答 | `Your questions have been answered: ` | 各個回答 |
+| 以文字回答 | `The user answered: ` | 各個回答 |
+| 在訊息框中回答 | `The user responded: ` | 沒有回答：文字中沒有配對 |
+| 未回答 | `The user did not answer the questions.`（去掉兩端空白後比較） | 空清單 |
+| 其他 | 任何其他文字，或為空 | 什麼也不讀 |
+
+前三種開頭按原樣比較，位於文字的最開頭。在 `question-answered` 情境中，結果是第一種情況：
+
+<!-- fixture: question-answered.stream.ndjson:48 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "Your questions have been answered: \"Which database should the demo use?\"=\"PostgreSQL\", \"Which checks should run on each commit?\"=\"Lint, Unit tests\". You can now continue with these answers in mind.", "tool_use_id": "toolu_01FYTwpQK2A1atwGWdmqvmEj"}]}}
+```
+
+在 `question-typed` 中，回答是鍵入的文字，結果是第二種情況：
+
+<!-- fixture: question-typed.stream.ndjson:24 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user answered: \"What should the release be called?\"=\"Call it Granite, after the rock.\". Read the answers carefully…", "tool_use_id": "toolu_01XUxUoVRypXTVqxXic3CZah"}]}}
+```
+
+沒有任何錄製包含第三種和第四種情況：它們的格式來自程式庫的程式碼和單元測試。
+
+**`"問題"="回答"` 配對。** 開頭之後，文字列出各個回答，以 `, ` 分隔，每個回答寫成 `"` + 問題的完整文字 + `"="` +
+回答 + `"`。程式庫透過標記 `"問題"="` 在文字中找到請求的每個問題，回答結束引號之後的內容（一則註記、結尾的句子）會被丟棄。
+回答依問題的順序給出，文字回答了哪個問題就給出哪一個。如果文字無法解讀（某個標記出現兩次、第一個標記之前有文字、
+沒有出現任何標記，或請求沒有問題），結果保持它的類型，但沒有回答。帶引號的問題，或含有 `", "` 的回答，只有在標記
+不重複時才能解讀；無法解讀的內容會原樣顯示。
+
+**每個問題的回答**是宿主在 `answers` 中送出的文字：單選時是選項的標籤；多選時是依標記順序用 `, ` 連接的標籤；鍵入的
+文字原樣給出，不去掉空白，多選時放在標籤之後。只有空白的文字不算數。程式庫用 `SplitAnswer` 做反方向的拆分：給定問題和
+回答，它傳回回答所包含的選項標籤（依順序，每個一次）和鍵入的文字（不是標籤的部分）。單選時，回答要麼是某個選項的
+標籤，要麼是鍵入的文字。多選時，程式庫從左邊取出最長的標籤，它要麼是剩下的全部，要麼後面跟著 `, `；末尾剩下的就是鍵入的
+文字。
+
+**拒絕**這個問題是一個拒絕，附上訊息 `The user doesn't want to proceed with this tool use. The tool use was
+rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait
+for the user to tell you how to proceed.`，不帶 `interrupt`。`claude` 把它記錄為帶 `is_error: true` 和這段文字的
+`tool_result`（`question-declined` 情境，第 25 行）。對 `ReadResult` 來說，這段文字是「其他」。
+
+<!-- fixture: question-declined.stream.ndjson:25 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.", "is_error": true, "tool_use_id": "toolu_01WrxtSMqW8K9W1bugXWG5Q6"}]}}
+```
+
 ## 背景工作
 
 | 事件 | 來源 | 欄位 |
@@ -171,7 +242,7 @@ description: 讀取器產生的事件一覽——每個事件來自哪一行、�
 
 ## 沒有任何錄製涵蓋的事件
 
-這些事件來自 50 份錄製中都沒有的行。它們的結構以 .NET 程式庫的程式碼與單元測試為準，也就是這裡所寫的內容。
+這些事件來自 56 份錄製中都沒有的行。它們的結構以 .NET 程式庫的程式碼與單元測試為準，也就是這裡所寫的內容。
 當某份錄製包含它們時，會以它核對本表。
 
 | 事件 | 來源 | 欄位 |

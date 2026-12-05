@@ -6,7 +6,7 @@ description: As gravações de sessões de verdade do claude -p, o resultado esp
 As fixtures são gravações de sessões de verdade do `claude -p`, guardadas em
 [`fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/fixtures). **A
 conformidade é delas:** uma lib, em qualquer linguagem, fala o protocolo quando lê cada gravação e
-produz o resultado esperado ao lado dela. A lib .NET passa nas 50; a de Delphi vai passar nas mesmas.
+produz o resultado esperado ao lado dela. A lib .NET passa nas 56; a de Delphi vai passar nas mesmas.
 
 ## Os arquivos
 
@@ -51,12 +51,16 @@ de cada cenário, em `tools/cenarios.json`.
 | `advisor` | Pede uma chamada ao advisor, com `--advisor opus` | Os blocos `server_tool_use` e `advisor_tool_result`, com o veredito cifrado |
 | `workflow` | Pede um workflow de uma fase, com um agent | `system/background_tasks_changed` com `local_workflow`, as linhas `system/task_*` do workflow |
 | `stop-task` | Roda `sleep 60` em segundo plano e manda `stop_task` dois segundos depois | `task_notification` com `status: stopped`, a lista de tarefas vazia, a resposta do `stop_task` |
+| `question-answered` | Pede ao modelo duas perguntas pelo `AskUserQuestion` (uma de escolha única, com prévias, e uma de escolha múltipla) e responde às duas | O pedido com as perguntas, o `tool_result` `Your questions have been answered: …` |
+| `question-typed` | Pede uma pergunta e responde com um texto digitado | O `tool_result` `The user answered: …` |
+| `question-declined` | Pede uma pergunta e nega | Um `tool_result` de erro com a mensagem de recusa |
 
-São 25 cenários gravados. O roteiro tem um 26º, `subagent-permission`, que nunca foi gravado.
+São 28 cenários gravados. O roteiro tem um 29º, `subagent-permission`, que nunca foi gravado.
 Vinte gravações são do Claude Code 2.1.331; a do `image` é do 2.1.286, porque na regravação de
 2026-11-25 o modelo respondeu sem abrir a imagem, e a gravação anterior é a única com um resultado
 de ferramenta que traz uma imagem. As de `bash-ansi`, `advisor`, `workflow` e `stop-task` são do
-2.1.330: foram gravadas no Claude Visual Chat e vieram de lá.
+2.1.330: foram gravadas no Claude Visual Chat e vieram de lá. As três de `question-*` são do
+2.1.337: foram gravadas neste repositório.
 
 ## O resultado esperado
 
@@ -95,7 +99,7 @@ As linhas são separadas por `\n`; um `\n` no fim é ignorado, e uma linha em br
 
 ### O que passar prova
 
-Os 50 resultados esperados foram escritos pela lib .NET. Passar neles prova que uma lib lê as
+Os 56 resultados esperados foram escritos pela lib .NET. Passar neles prova que uma lib lê as
 gravações como a lib .NET lê, e que uma mudança de comportamento aparece como diferença. Não prova,
 sozinho, que cada campo está certo. Três cenários (`edit`, `denied` e `mode-and-model`) foram
 conferidos por fora, com um script que lê a gravação crua. As gravações exercitam 28 dos 37 tipos

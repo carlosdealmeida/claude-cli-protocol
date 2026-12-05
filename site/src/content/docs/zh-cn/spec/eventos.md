@@ -152,6 +152,77 @@ description: 读取器产生的事件一览——每个事件来自哪一行、�
 - `conflict`：`token_source` 和 `api_key_source`；没有冲突时为 `null`。
 - `applied` 中没有 `effort` 时，`settings_applied.has_effort` 为假。
 
+### 一个问题（`AskUserQuestion`）
+
+`AskUserQuestion` 是模型向用户提问的工具。它像任何权限请求一样到达，即 `tool_name` 为 `AskUserQuestion` 的
+`permission_requested`，`input` 中带有这些问题。在 `question-answered` 场景中有两个问题，请求在第 44 行：
+
+<!-- fixture: question-answered.stream.ndjson:44 -->
+```json
+{"type": "control_request", "request_id": "77fde018-913a-467b-bbea-73675b40e7ab", "request": {"subtype": "can_use_tool", "tool_name": "AskUserQuestion", "input": {"questions": [{"question": "Which database should the demo use?", "header": "Database", "options": [{"label": "PostgreSQL", "description": "Relational, with JSON", "preview": "services:\n  db:\n    image: postgres"}, "…"], "multiSelect": false}, "…"]}, "tool_use_id": "toolu_01FYTwpQK2A1atwGWdmqvmEj"}}
+```
+
+库读取的 `input.questions[]` 的字段（`ReadQuestions`）：
+
+- `question`：问题的完整文本，同时也是它的回答的键。不能为空或只有空白，两个问题的文本不能相同。
+- `header`：简短的标题。缺失或不是文本时为空。
+- `multiSelect`：可以标记多个选项时为 `true`。其他任何值，或缺失，都视为假。
+- `options[]`：选项，按顺序排列。没有 `options` 的问题得到空列表。每个选项有 `label`（必填：不能为空，也不能只有
+  空白）、`description` 和 `preview`。不是文本的 `description` 或 `preview` 变为空值，只有空白的 `preview` 也是。
+
+文本按 `claude` 发送的样子原样给出，不去掉空白。**读取是严格的：** 只要有一项读不出来（没有 `questions` 或列表
+为空、某一项不是对象、缺少 `question` 或某个 `label`，或它不是文本、为空、只有空白或含有没有配对的 UTF-16 代理项，
+两个问题相同，或 `options` 不是列表），整个 `input` 就无法读取。这样就不会有人只回答一部分问题。
+
+调用的结果会作为该工具的 `tool_result` 回到模型。结果读取器（`ReadResult`，需要同一个请求的问题）按文本的开头区分
+五种情况：
+
+| 结果 | 文本的开头 | 库读取的内容 |
+|---|---|---|
+| 用选项回答 | `Your questions have been answered: ` | 各个回答 |
+| 用文字回答 | `The user answered: ` | 各个回答 |
+| 在消息框中回答 | `The user responded: ` | 没有回答：文本中没有配对 |
+| 未回答 | `The user did not answer the questions.`（去掉两端空白后比较） | 空列表 |
+| 其他 | 任何其他文本，或为空 | 什么也不读 |
+
+前三种开头按原样比较，位于文本的最开头。在 `question-answered` 场景中，结果是第一种情况：
+
+<!-- fixture: question-answered.stream.ndjson:48 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "Your questions have been answered: \"Which database should the demo use?\"=\"PostgreSQL\", \"Which checks should run on each commit?\"=\"Lint, Unit tests\". You can now continue with these answers in mind.", "tool_use_id": "toolu_01FYTwpQK2A1atwGWdmqvmEj"}]}}
+```
+
+在 `question-typed` 中，回答是键入的文字，结果是第二种情况：
+
+<!-- fixture: question-typed.stream.ndjson:24 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user answered: \"What should the release be called?\"=\"Call it Granite, after the rock.\". Read the answers carefully…", "tool_use_id": "toolu_01XUxUoVRypXTVqxXic3CZah"}]}}
+```
+
+没有任何录制包含第三种和第四种情况：它们的格式来自库的代码和单元测试。
+
+**`"问题"="回答"` 配对。** 开头之后，文本列出各个回答，以 `, ` 分隔，每个回答写成 `"` + 问题的完整文本 + `"="` +
+回答 + `"`。库通过标记 `"问题"="` 在文本中找到请求的每个问题，回答结束引号之后的内容（一条注释、结尾的句子）会被丢弃。
+回答按问题的顺序给出，文本回答了哪个问题就给出哪一个。如果文本无法解读（某个标记出现两次、第一个标记之前有文本、
+没有出现任何标记，或请求没有问题），结果保持它的类型，但没有回答。带引号的问题，或含有 `", "` 的回答，只有在标记
+不重复时才能解读；无法解读的内容会原样显示。
+
+**每个问题的回答**是宿主在 `answers` 中发送的文本：单选时是选项的标签；多选时是按标记顺序用 `, ` 连接的标签；键入的
+文本原样给出，不去掉空白，多选时放在标签之后。只有空白的文本不算数。库用 `SplitAnswer` 做反方向的拆分：给定问题和
+回答，它返回回答所包含的选项标签（按顺序，每个一次）和键入的文本（不是标签的部分）。单选时，回答要么是某个选项的
+标签，要么是键入的文本。多选时，库从左边取出最长的标签，它要么是剩下的全部，要么后面跟着 `, `；末尾剩下的就是键入的
+文本。
+
+**拒绝**这个问题是一个拒绝，附上消息 `The user doesn't want to proceed with this tool use. The tool use was
+rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait
+for the user to tell you how to proceed.`，不带 `interrupt`。`claude` 把它记录为带 `is_error: true` 和这段文本的
+`tool_result`（`question-declined` 场景，第 25 行）。对 `ReadResult` 来说，这段文本是“其他”。
+
+<!-- fixture: question-declined.stream.ndjson:25 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.", "is_error": true, "tool_use_id": "toolu_01WrxtSMqW8K9W1bugXWG5Q6"}]}}
+```
+
 ## 后台任务
 
 | 事件 | 来源 | 字段 |
@@ -171,7 +242,7 @@ description: 读取器产生的事件一览——每个事件来自哪一行、�
 
 ## 没有任何录制覆盖的事件
 
-这些事件来自 50 份录制中都没有的行。它们的结构以 .NET 库的代码和单元测试为准，即这里写的内容。当某份
+这些事件来自 56 份录制中都没有的行。它们的结构以 .NET 库的代码和单元测试为准，即这里写的内容。当某份
 录制包含它们时，会据此核对本表。
 
 | 事件 | 来源 | 字段 |

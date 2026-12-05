@@ -169,6 +169,97 @@ como dice la forma:
 - `conflict`: `token_source` y `api_key_source`, o `null` cuando no hay conflicto.
 - `settings_applied.has_effort` es falso cuando el `applied` no tiene `effort`.
 
+### Una pregunta (`AskUserQuestion`)
+
+`AskUserQuestion` es la herramienta con la que el modelo le hace preguntas a la persona. Llega como
+cualquier solicitud de permiso, un `permission_requested` con `tool_name` `AskUserQuestion`, y el
+`input` trae las preguntas. En el escenario `question-answered` son dos, y la solicitud está en la
+línea 44:
+
+<!-- fixture: question-answered.stream.ndjson:44 -->
+```json
+{"type": "control_request", "request_id": "77fde018-913a-467b-bbea-73675b40e7ab", "request": {"subtype": "can_use_tool", "tool_name": "AskUserQuestion", "input": {"questions": [{"question": "Which database should the demo use?", "header": "Database", "options": [{"label": "PostgreSQL", "description": "Relational, with JSON", "preview": "services:\n  db:\n    image: postgres"}, "…"], "multiSelect": false}, "…"]}, "tool_use_id": "toolu_01FYTwpQK2A1atwGWdmqvmEj"}}
+```
+
+Los campos de `input.questions[]` que la biblioteca lee (`ReadQuestions`):
+
+- `question`: el texto entero de la pregunta, que también es la clave de su respuesta. No puede estar
+  vacío ni ser solo espacios, y dos preguntas no pueden tener el mismo texto.
+- `header`: un título corto. Vacío cuando falta o no es texto.
+- `multiSelect`: `true` cuando se puede marcar más de una opción. Cualquier otro valor, o su falta,
+  es falso.
+- `options[]`: las opciones, en orden. Una pregunta sin `options` queda con la lista vacía. Cada
+  opción tiene `label` (obligatorio: texto que no esté vacío ni sea solo espacios), `description` y
+  `preview`. Un `description` o `preview` que no es texto pasa a nulo, y un `preview` de solo
+  espacios también.
+
+Los textos vienen como `claude` los mandó, sin recortar. **La lectura es estricta:** si un elemento no
+se puede leer (no hay `questions` o la lista está vacía, un elemento no es un objeto, falta el
+`question` o un `label`, o no es texto, está vacío, es solo espacios o tiene un sustituto UTF-16
+suelto, dos preguntas son iguales, o `options` no es una lista), el `input` entero queda ilegible.
+Así nadie responde solo a una parte de las preguntas.
+
+El resultado de la llamada vuelve al modelo como el `tool_result` de la herramienta. El lector de
+resultados (`ReadResult`, con las preguntas de la misma solicitud) distingue cinco casos, por el
+comienzo del texto:
+
+| Resultado | El texto empieza por | Lo que la biblioteca lee |
+|---|---|---|
+| Respondida con opciones | `Your questions have been answered: ` | las respuestas |
+| Respondida con palabras | `The user answered: ` | las respuestas |
+| Respondida en la caja de mensaje | `The user responded: ` | ninguna respuesta: el texto no tiene pares |
+| No respondida | `The user did not answer the questions.` (comparada sin los espacios de los extremos) | la lista vacía |
+| Otro | cualquier otro texto, o vacío | nada |
+
+Los tres primeros comienzos se comparan tal como vienen, al principio del texto. En el escenario
+`question-answered`, el resultado es el primer caso:
+
+<!-- fixture: question-answered.stream.ndjson:48 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "Your questions have been answered: \"Which database should the demo use?\"=\"PostgreSQL\", \"Which checks should run on each commit?\"=\"Lint, Unit tests\". You can now continue with these answers in mind.", "tool_use_id": "toolu_01FYTwpQK2A1atwGWdmqvmEj"}]}}
+```
+
+En `question-typed`, donde la respuesta fue un texto escrito, el resultado es el segundo caso:
+
+<!-- fixture: question-typed.stream.ndjson:24 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user answered: \"What should the release be called?\"=\"Call it Granite, after the rock.\". Read the answers carefully…", "tool_use_id": "toolu_01XUxUoVRypXTVqxXic3CZah"}]}}
+```
+
+Ninguna grabación tiene el tercer ni el cuarto caso: su formato sale del código de la biblioteca y
+de las pruebas unitarias.
+
+**Los pares `"pregunta"="respuesta"`.** Después del comienzo, el texto lista las respuestas separadas
+por `, `, cada una como `"` + el texto entero de la pregunta + `"="` + la respuesta + `"`. La
+biblioteca halla cada pregunta de la solicitud por la marca `"pregunta"="`, y lo que viene después
+de la comilla que cierra la respuesta (una anotación, la frase final) se descarta. Las respuestas
+salen en el orden de las preguntas, una por cada pregunta que el texto responde. Si el texto no se
+puede descifrar (una marca aparece dos veces, hay texto antes de la primera marca, no aparece
+ninguna marca, o la solicitud no tiene preguntas), el resultado mantiene su tipo y queda sin
+respuestas. Una pregunta con comillas, o una respuesta con `", "`, solo se descifra mientras las
+marcas no se repitan; lo que no se puede descifrar aparece crudo.
+
+**La respuesta de cada pregunta** es el texto que el host mandó en `answers`: en una elección única,
+la etiqueta de la opción; en una elección múltiple, las etiquetas unidas por `, ` en el orden en que
+se marcaron; un texto escrito va tal como está, sin recortar, y en una elección múltiple viene
+después de las etiquetas. Un texto de solo espacios no cuenta. La biblioteca hace el camino de vuelta
+con `SplitAnswer`: dadas la pregunta y la respuesta, devuelve las etiquetas de las opciones que la
+respuesta tiene, en orden y una vez cada una, y el texto escrito (lo que no es etiqueta). En una
+elección única, la respuesta es la etiqueta de una opción o es texto escrito. En una elección
+múltiple, la biblioteca toma desde la izquierda la etiqueta más larga que es todo el resto o va
+seguida de `, `; lo que sobra al final es el texto escrito.
+
+**Rechazar** la pregunta es un Denegar con el mensaje `The user doesn't want to proceed with this
+tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to
+the file). STOP what you are doing and wait for the user to tell you how to proceed.`, sin
+`interrupt`. `claude` la graba como un `tool_result` con `is_error: true` y ese texto (escenario
+`question-declined`, línea 25). Para el `ReadResult`, ese texto es "Otro".
+
+<!-- fixture: question-declined.stream.ndjson:25 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.", "is_error": true, "tool_use_id": "toolu_01WrxtSMqW8K9W1bugXWG5Q6"}]}}
+```
+
 ## Las tareas en segundo plano
 
 | Evento | Sale de | Campos |
@@ -190,7 +281,7 @@ como dice la forma:
 
 ## Los que ninguna grabación ejercita
 
-Estos eventos salen de líneas que las 50 grabaciones no tienen. Su forma está en el código de la
+Estos eventos salen de líneas que las 56 grabaciones no tienen. Su forma está en el código de la
 biblioteca .NET y en las pruebas unitarias, y es la que está aquí. Cuando una grabación los traiga,
 esta tabla se comprueba contra ella.
 

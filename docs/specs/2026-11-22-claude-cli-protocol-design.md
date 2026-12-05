@@ -498,3 +498,42 @@ Conferido no `claude-visual-chat`, commit `c67e42b` (0.11.1). O plano é o
     nenhuma com `task_id` dava a lista vazia, que quer dizer "nada roda"; a linha não diz isso.
     Agora a lista anterior continua valendo. A lista vazia sai só de uma lista que veio vazia. O
     CVC 0.12.0 usa a lib 0.2.0 e só muda quando trocar de versão.
+
+## Decidido em 2026-12-04 (perguntas)
+
+A lib passa a entender a ferramenta `AskUserQuestion` do `claude`: ler as perguntas, responder a
+elas e ler o resultado. A versão é a 0.3.0.
+
+40. **`Answers` é uma propriedade `init` do `AnswerPermission`, não um parâmetro.** O construtor de
+    três parâmetros fica, e um host da 0.2 compila sem mudar. `null` vale lista vazia.
+41. **As respostas só vão com `Allow`.** Com `Deny` ou `AllowAlways`, o escritor recusa. Uma resposta
+    com `answers` só faz sentido como `allow`, e a extensão do CLI manda `updatedPermissions: []`
+    numa pergunta, sem regra para guardar.
+42. **A regra mora num lugar só e vale antes de o pedido sair do livro.**
+    - `AskUserQuestion.CheckAnswers` (interno) é chamado pelo `StdinWriter` e por um
+      `TryTake(AnswerPermission, out …)` novo do `PermissionLedger`. Esse `TryTake` confere
+      **antes** de tirar o pedido do livro.
+    - Uma resposta recusada lança `ArgumentException`, e o pedido continua pendente: quem chama
+      pode corrigir e responder de novo.
+    - `ProcessTransport` e `ClaudeSession` passam a usar esse `TryTake`.
+    - A conferência recusa: uma decisão que não seja `Allow`; uma ferramenta que não seja o
+      `AskUserQuestion`; um `input` sem perguntas legíveis; uma resposta a uma pergunta que o
+      pedido não fez (o texto é comparado por inteiro); duas respostas à mesma pergunta; uma
+      resposta vazia ou só de espaços; e uma resposta com um substituto UTF-16 solto, que não se
+      escreve em UTF-8.
+    - Recusa também um `input` que já traz `answers`, porque o CLI não deixa mudar o campo (desde
+      a 2.1.321 ele nega a resposta de um host que mexe no `input`). E recusa respostas que somam
+      mais de 32.768 caracteres, o teto do CLI (`AskUserQuestion.MaxAnswersLength`).
+43. **`ReadQuestions` é estrito.** Um item que não dá para ler torna o `input` inteiro ilegível
+    (nulo). Assim nenhum host responde só a uma parte das perguntas. Um texto que não dá para ler
+    (um escape de substituto solto) conta como ilegível.
+44. **A lib também desfaz a junção.** `SplitAnswer` devolve os rótulos e o texto livre de uma
+    resposta. É o inverso de `JoinAnswer`, e quem mostra a conversa precisa dele para saber o que
+    foi escolhido e o que foi digitado.
+45. **O gravador responde com um objeto.** Um item de `respostas` do roteiro pode ser
+    `{"responder": {"<pergunta>": "<resposta>"}}`. As esperas novas são
+    `pergunta_respondida:rotulos`, `pergunta_respondida:livre` e `pergunta_recusada`. Os cenários
+    `question-answered`, `question-typed` e `question-declined` foram gravados com o `claude`
+    2.1.337: a resposta com opções volta como `Your questions have been answered: …`, a digitada
+    como `The user answered: …`, e a recusa como um `tool_result` de erro com o texto de
+    `AskUserQuestion.DeclineMessage`.

@@ -125,6 +125,54 @@ namespace ClaudeCliProtocol.Tests
         }
 
         [Fact]
+        public async Task Answer_a_question()
+        {
+            var path = Path.Combine(FixtureFiles.Directory, "question-answered.stream.ndjson");
+            var answered = 0;
+
+            // --- README ---
+            await using var session = new ClaudeSession(ReplayTransport.FromFile(path));
+            await foreach (var e in session.ReadEventsAsync())
+            {
+                if (e is PermissionRequested { ToolName: AskUserQuestion.ToolName } request
+                    && AskUserQuestion.ReadQuestions(request.Input) is { } questions)
+                {
+                    // here, the first option of each question (two for a multiple choice); JoinAnswer also takes a typed text
+                    var answers = questions.Select(q => new QuestionAnswer(q.Question,
+                        AskUserQuestion.JoinAnswer(q.Options.Take(q.MultiSelect ? 2 : 1).Select(o => o.Label), typed: null)));
+                    if (await session.SendAsync(new AnswerPermission(request.RequestId, PermissionDecision.Allow) { Answers = answers.ToList() }))
+                        answered++;
+                }
+            }
+            // --- /README ---
+
+            Assert.Equal(1, answered); // the recording asks two questions in one request
+            Assert.False(session.IsBusy);
+        }
+
+        [Fact]
+        public void The_line_of_the_specification_for_the_answers_of_a_question()
+        {
+            // the example of site/src/content/docs/spec/controle.md ("Responder uma pergunta"), line 44 of question-answered
+            var parser = new StreamJsonParser();
+            var ledger = new PermissionLedger();
+            foreach (var e in FixtureFiles.StreamLines("question-answered").Take(44).SelectMany(parser.Parse)) ledger.Observe(e);
+            var answer = new AnswerPermission(ledger.Pending[0].RequestId, PermissionDecision.Allow)
+            {
+                Answers = new[]
+                {
+                    new QuestionAnswer("Which database should the demo use?", "PostgreSQL"),
+                    new QuestionAnswer("Which checks should run on each commit?", "Lint, Unit tests"),
+                },
+            };
+
+            Assert.True(ledger.TryTake(answer, out var request));
+            Assert.Equal(
+                "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"77fde018-913a-467b-bbea-73675b40e7ab\",\"response\":{\"behavior\":\"allow\",\"updatedInput\":{\"questions\":[{\"question\":\"Which database should the demo use?\",\"header\":\"Database\",\"options\":[{\"label\":\"PostgreSQL\",\"description\":\"Relational, with JSON\",\"preview\":\"services:\\n  db:\\n    image: postgres\"},{\"label\":\"SQLite\",\"description\":\"One file, no server\",\"preview\":\"DATABASE_URL=sqlite:///demo.db\"},{\"label\":\"MySQL\",\"description\":\"Relational, widely hosted\"}],\"multiSelect\":false},{\"question\":\"Which checks should run on each commit?\",\"header\":\"Checks\",\"options\":[{\"label\":\"Unit tests\",\"description\":\"Fast, run locally\"},{\"label\":\"Lint\",\"description\":\"Style and simple bugs\"},{\"label\":\"Build\",\"description\":\"Compiles every project\"}],\"multiSelect\":true}],\"answers\":{\"Which database should the demo use?\":\"PostgreSQL\",\"Which checks should run on each commit?\":\"Lint, Unit tests\"}}}}}",
+                StdinWriter.Write(answer, request!));
+        }
+
+        [Fact]
         public void Write_a_line_for_the_claude()
         {
             var parser = new StreamJsonParser();
@@ -140,8 +188,9 @@ namespace ClaudeCliProtocol.Tests
             // --- README ---
             var message = StdinWriter.Write(new SendUserMessage("hello"));
 
-            // the ledger saw the request when it was read from the claude's stdout; it hands each request out once
-            if (ledger.TryTake(answer.RequestId, out var request))
+            // the ledger saw the request when it was read from the claude's stdout; it hands each request out once,
+            // and it checks the answers of a question before it does
+            if (ledger.TryTake(answer, out var request))
             {
                 var line = StdinWriter.Write(answer, request!);
                 lines.Add(line);
@@ -150,7 +199,7 @@ namespace ClaudeCliProtocol.Tests
 
             Assert.StartsWith("{\"type\":\"user\"", message);
             Assert.Contains("\"behavior\":\"deny\"", Assert.Single(lines));
-            Assert.False(ledger.TryTake(answer.RequestId, out _)); // the second answer finds nothing
+            Assert.False(ledger.TryTake(answer, out _)); // the second answer finds nothing
         }
     }
 }

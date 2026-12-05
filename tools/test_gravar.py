@@ -709,6 +709,95 @@ def test_stop_step_without_a_task_sends_nothing():
     assert enviados == []
 
 
+def _pedido_de_pergunta(**extra):
+    entrada = {"questions": [{"question": "Which one?", "header": "One", "multiSelect": False,
+                              "options": [{"label": "A", "description": "a"}]},
+                             {"question": "Which more?", "header": "More", "multiSelect": True,
+                              "options": [{"label": "B", "description": "b"}]}]}
+    entrada.update(extra)
+    return {"request_id": "r1", "request": {"subtype": "can_use_tool", "tool_name": "AskUserQuestion",
+                                            "input": entrada}}
+
+
+def test_answers_go_after_the_input():
+    pedido = _pedido_de_pergunta()
+    respostas = {"Which more?": "B", "Which one?": "A"}
+    linhas = gravar.linhas_da_resposta({"responder": respostas}, pedido, lambda: "c9")
+    assert len(linhas) == 1
+    corpo = linhas[0]["response"]["response"]
+    assert corpo["behavior"] == "allow"
+    assert list(corpo["updatedInput"]) == ["questions", "answers"]
+    assert corpo["updatedInput"]["questions"] == pedido["request"]["input"]["questions"]
+    assert corpo["updatedInput"]["answers"] == respostas
+    assert "answers" not in pedido["request"]["input"]
+
+
+def test_answers_to_a_question_not_asked_are_refused():
+    try:
+        gravar.linhas_da_resposta({"responder": {"Which other?": "A"}}, _pedido_de_pergunta(), lambda: "c9")
+        assert False, "should have refused"
+    except ValueError:
+        pass
+
+
+def test_answers_to_another_tool_are_refused():
+    pedido = _pedido_de_pergunta()
+    pedido["request"]["tool_name"] = "Write"
+    try:
+        gravar.linhas_da_resposta({"responder": {"Which one?": "A"}}, pedido, lambda: "c9")
+        assert False, "should have refused"
+    except ValueError:
+        pass
+
+
+def test_answers_to_an_input_with_answers_are_refused():
+    try:
+        gravar.linhas_da_resposta({"responder": {"Which one?": "A"}},
+                                  _pedido_de_pergunta(answers={"Which one?": "A"}), lambda: "c9")
+        assert False, "should have refused"
+    except ValueError:
+        pass
+
+
+def _pergunta_e_resultado(nome, texto, erro=False):
+    bloco = {"type": "tool_result", "tool_use_id": "q1", "content": texto}
+    if erro:
+        bloco["is_error"] = True
+    return [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "q1", "name": nome, "input": {}}]}},
+            {"type": "user", "message": {"content": [bloco]}}]
+
+
+COM_ROTULOS = 'Your questions have been answered: "Which one?"="A"'
+EM_PALAVRAS = 'The user answered: "Which one?"="Call it X"'
+
+
+def test_question_answered_with_labels():
+    assert gravar.conferir("pergunta_respondida:rotulos", _pergunta_e_resultado("AskUserQuestion", COM_ROTULOS))
+    assert not gravar.conferir("pergunta_respondida:rotulos", _pergunta_e_resultado("AskUserQuestion", EM_PALAVRAS))
+    assert not gravar.conferir("pergunta_respondida:rotulos",
+                               _pergunta_e_resultado("AskUserQuestion", COM_ROTULOS, erro=True))
+    assert not gravar.conferir("pergunta_respondida:rotulos", _pergunta_e_resultado("Write", COM_ROTULOS))
+
+
+def test_question_answered_in_words():
+    assert gravar.conferir("pergunta_respondida:livre", _pergunta_e_resultado("AskUserQuestion", EM_PALAVRAS))
+    assert not gravar.conferir("pergunta_respondida:livre", _pergunta_e_resultado("AskUserQuestion", COM_ROTULOS))
+    assert not gravar.conferir("pergunta_respondida:livre",
+                               _pergunta_e_resultado("AskUserQuestion", EM_PALAVRAS, erro=True))
+    assert not gravar.conferir("pergunta_respondida:livre", _pergunta_e_resultado("Write", EM_PALAVRAS))
+
+
+def test_question_declined():
+    def recusa(nome):
+        return [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "q1", "name": nome, "input": {}}]}},
+                {"type": "user", "tool_use_result": "Error: nope",
+                 "message": {"content": [{"type": "tool_result", "tool_use_id": "q1", "is_error": True,
+                                          "content": "nope"}]}}]
+    assert gravar.conferir("pergunta_recusada", recusa("AskUserQuestion"))
+    assert not gravar.conferir("pergunta_recusada", recusa("Write"))
+    assert not gravar.conferir("pergunta_recusada", _pergunta_e_resultado("AskUserQuestion", COM_ROTULOS))
+
+
 if __name__ == "__main__":
     falhas = 0
     for nome, fn in sorted(globals().items()):

@@ -8,7 +8,7 @@ for .NET: typed events, commands, a session and swappable transports. No UI and 
 ## Status
 
 **Version 0.2.1 is the third release.** The library reads and writes the protocol, starts the
-`claude -p` of the machine (`ProcessTransport`) and passes the 50 recordings of the repository, on
+`claude -p` of the machine (`ProcessTransport`) and passes the 56 recordings of the repository, on
 both targets. The transport is tested against a make-believe `claude`; against a real one (2.1.331,
 on Windows) it has run once, with one short message, in a test that runs only when asked. Follow the
 [roadmap](https://github.com/carlosdealmeida/claude-cli-protocol/blob/master/README.en.md#roadmap).
@@ -107,24 +107,63 @@ Write a line for the claude. This is for the code that owns the stdin of `claude
 ```csharp
 var message = StdinWriter.Write(new SendUserMessage("hello"));
 
-// the ledger saw the request when it was read from the claude's stdout; it hands each request out once
-if (ledger.TryTake(answer.RequestId, out var request))
+// the ledger saw the request when it was read from the claude's stdout; it hands each request out once,
+// and it checks the answers of a question before it does
+if (ledger.TryTake(answer, out var request))
 {
     var line = StdinWriter.Write(answer, request!);
 }
 ```
+
+## A question
+
+The claude asks questions with its `AskUserQuestion` tool, through a permission request.
+`AskUserQuestion.ReadQuestions` reads them out of the request's input, and the answers go in
+`AnswerPermission.Answers`: one `QuestionAnswer` per question, named by the question's whole text.
+`AskUserQuestion.JoinAnswer` writes a multiple-choice answer (the labels joined by `, `, the typed
+text last).
+
+```csharp
+using System.Linq;
+using ClaudeCliProtocol;
+
+await using var session = new ClaudeSession(ReplayTransport.FromFile(path));
+await foreach (var e in session.ReadEventsAsync())
+{
+    if (e is PermissionRequested { ToolName: AskUserQuestion.ToolName } request
+        && AskUserQuestion.ReadQuestions(request.Input) is { } questions)
+    {
+        // here, the first option of each question (two for a multiple choice); JoinAnswer also takes a typed text
+        var answers = questions.Select(q => new QuestionAnswer(q.Question,
+            AskUserQuestion.JoinAnswer(q.Options.Take(q.MultiSelect ? 2 : 1).Select(o => o.Label), typed: null)));
+        await session.SendAsync(new AnswerPermission(request.RequestId, PermissionDecision.Allow) { Answers = answers.ToList() });
+    }
+}
+```
+
+`ReadQuestions` is `null` when any item cannot be read, so that no host answers only part of the
+questions. Only an `Allow` carries answers; to decline, send a `Deny` with
+`AskUserQuestion.DeclineMessage`. An answer that does not fit the request (a question it did not
+ask, an answer twice, an empty one, more than `MaxAnswersLength` characters) throws an
+`ArgumentException` and the request stays pending. `AskUserQuestion.ReadResult` reads the text of
+the claude's result, and `SplitAnswer` takes an answer apart again into its labels and its typed
+text.
 
 ## The permission answer rule
 
 The answer to a permission request always carries the tool's `input` and the
 `permission_suggestions` the process side received from `claude` itself.
 
-- **Who sends a command** chooses the request, the decision and the message. `AnswerPermission`
-  has no field for the input or for the suggestions, and `ClaudeSession.SendAsync` sends an answer
-  only for a request that is pending, once.
+- **Who sends a command** chooses the request, the decision, the message and, for a question, the
+  answers. `AnswerPermission` has no field for the input or for the suggestions, and
+  `ClaudeSession.SendAsync` sends an answer only for a request that is pending, once. The answers
+  of a question are checked against the questions of the request first, and an answer that does not
+  fit throws an `ArgumentException` and leaves the request pending.
 - **Who writes to the stdin of `claude`** builds the line. It keeps a `PermissionLedger` fed only
   with events it parsed itself from the claude's stdout, takes the request from it with `TryTake`
-  (a second answer to the same request finds nothing) and gives that request to `StdinWriter`.
+  (a second answer to the same request finds nothing; `TryTake(answer, out var request)` also
+  checks the answers of a question before it hands the request out) and gives that request to
+  `StdinWriter`.
 - **`StdinWriter.Write(answer, request)` trusts the request it is given.** It is a building block
   for the side that owns the process. That side must never pass it a request, an input or
   suggestions that came with a command or from whoever sent it; the library cannot enforce that for
@@ -132,7 +171,8 @@ The answer to a permission request always carries the tool's `input` and the
 
 `ProcessTransport` is that side for a claude on this machine: it keeps a ledger of its own, fed by
 the lines it reads from the claude's stdout, and writes each answer from the request that ledger
-holds. An answer to a request that is not pending there writes nothing.
+holds. An answer to a request that is not pending there writes nothing, and one whose answers
+do not fit the request throws an `ArgumentException`.
 
 ## Targets and dependencies
 

@@ -224,6 +224,19 @@ stdin 上等待回覆：
 這則訊息會以 `is_error: true` 的 `tool_result` 文字抵達模型。在 `denied` 情境中，模型讀到訊息後在 `result`
 中說明它沒有建立檔案。
 
+**回答一個問題**：`AskUserQuestion` 透過同一個權限請求來提問（見
+[事件](../eventos/#一個問題askuserquestion)），回覆是一個允許，在 `input` 之後帶上 `answers` 物件，
+`input` 原樣放回。每個回答的鍵是問題的完整文字。在 `question-answered` 情境中，第 44 行的請求有兩個問題，
+寫入 stdin 的那一行回答了這兩個問題：
+
+<!-- stdin -->
+```json
+{"type":"control_response","response":{"subtype":"success","request_id":"77fde018-913a-467b-bbea-73675b40e7ab","response":{"behavior":"allow","updatedInput":{"questions":[{"question":"Which database should the demo use?","header":"Database","options":[{"label":"PostgreSQL","description":"Relational, with JSON","preview":"services:\n  db:\n    image: postgres"},{"label":"SQLite","description":"One file, no server","preview":"DATABASE_URL=sqlite:///demo.db"},{"label":"MySQL","description":"Relational, widely hosted"}],"multiSelect":false},{"question":"Which checks should run on each commit?","header":"Checks","options":[{"label":"Unit tests","description":"Fast, run locally"},{"label":"Lint","description":"Style and simple bugs"},{"label":"Build","description":"Compiles every project"}],"multiSelect":true}],"answers":{"Which database should the demo use?":"PostgreSQL","Which checks should run on each commit?":"Lint, Unit tests"}}}}}
+```
+
+`claude` 在第 48 行的 `tool_use_result` 中把回答交還給模型，`tool_result` 的文字也重複了這些回答。拒絕這個問題就是一個
+拒絕，附上 `claude` 期待的訊息（見[事件](../eventos/#一個問題askuserquestion)）。
+
 :::note[離開計畫模式]
 計畫的結束是一個 `ExitPlanMode` 的權限請求。要離開計畫模式並依計畫繼續，錄製器會先送出
 `set_permission_mode` 切換到下一個模式（`plan` 情境為 `acceptEdits`，`plan-auto` 為 `auto`），再允許。
@@ -241,11 +254,21 @@ stdin 上等待回覆：
 
 在程式庫中：
 
-- **回覆命令（`AnswerPermission`）沒有 `input` 欄位**，也沒有建議欄位：只有 id、決定與訊息；
+- **回覆命令（`AnswerPermission`）沒有 `input` 欄位**，也沒有建議欄位：只有 id、決定、訊息，以及（對於問題）回答（`Answers`）；
 - **寫入 stdin 的一方以它自己從 stdout 讀到的請求來組成回覆**，這些請求保存在請求簿
   （`PermissionLedger`）中；
 - **每個請求只回覆一次。** 回覆會把請求從簿中取出。`claude` 取消請求、該呼叫的 `tool_result` 抵達，或這
-  一輪對話結束時，請求也會被移出。不在待處理狀態的 id（已回覆、已取消、已解決或未知）不會寫出任何內容。
+  一輪對話結束時，請求也會被移出。不在待處理狀態的 id（已回覆、已取消、已解決或未知）不會寫出任何內容；
+- **回答問題的一方只新增 `answers`。** `input` 仍是請求中的那一個，寫入方把 `answers` 放在它後面。程式庫在
+  **把請求從簿中取出之前**檢查這些回答（簿的 `TryTake` 和寫入方使用同一個檢查）。出現下列情況時，程式庫會擲出
+  `ArgumentException` 並拒絕，請求仍留在待處理狀態：
+  - 決定不是允許（拒絕或一律允許都不帶回答）；
+  - 請求的工具不是 `AskUserQuestion`；
+  - 請求的 `input` 沒有可讀的問題，或已經帶有 `answers`；
+  - 某個回答指向請求沒有提出的問題（文字整個比較），或兩個回答指向同一個問題；
+  - 某個回答為空或只有空白；
+  - 某個回答含有沒有配對的 UTF-16 代理項（一對中的一半，例如被截斷的 emoji），無法寫成 UTF-8；
+  - 各回答合計超過 32,768 個字元，這是 `claude` 的上限。
 
 自 2.1.321 起，`AskUserQuestion` 會拒絕修改了 `input` 的宿主的回覆（欄位 `afkTimeoutMs`）。遵守這條規則，
 就不會發生這種情況。

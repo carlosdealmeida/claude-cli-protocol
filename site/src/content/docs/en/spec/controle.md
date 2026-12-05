@@ -232,6 +232,21 @@ Three decisions, in a `control_response` of `success` with the `request_id` of t
 The message reaches the model as the text of a `tool_result` with `is_error: true`. In the `denied`
 scenario, the model reads the message and explains in the `result` that it did not create the file.
 
+**Answering a question**: `AskUserQuestion` asks through the same permission request (see
+[Events](../eventos/#a-question-askuserquestion)), and the answer is an Allow with the `answers`
+object after the `input`, which goes back as it came. The key of each answer is the whole text of
+the question. In the `question-answered` scenario, the request on line 44 has two questions, and the
+line for stdin answers both:
+
+<!-- stdin -->
+```json
+{"type":"control_response","response":{"subtype":"success","request_id":"77fde018-913a-467b-bbea-73675b40e7ab","response":{"behavior":"allow","updatedInput":{"questions":[{"question":"Which database should the demo use?","header":"Database","options":[{"label":"PostgreSQL","description":"Relational, with JSON","preview":"services:\n  db:\n    image: postgres"},{"label":"SQLite","description":"One file, no server","preview":"DATABASE_URL=sqlite:///demo.db"},{"label":"MySQL","description":"Relational, widely hosted"}],"multiSelect":false},{"question":"Which checks should run on each commit?","header":"Checks","options":[{"label":"Unit tests","description":"Fast, run locally"},{"label":"Lint","description":"Style and simple bugs"},{"label":"Build","description":"Compiles every project"}],"multiSelect":true}],"answers":{"Which database should the demo use?":"PostgreSQL","Which checks should run on each commit?":"Lint, Unit tests"}}}}}
+```
+
+`claude` gives the answers back to the model in the `tool_use_result` of line 48, and the text of
+the `tool_result` repeats them. Declining the question is a Deny, with the message that `claude`
+expects (see [Events](../eventos/#a-question-askuserquestion)).
+
 :::note[Leaving plan mode]
 The end of a plan is a permission request for `ExitPlanMode`. To leave plan mode and go on with the
 plan, the recorder first sends a `set_permission_mode` for the next mode (`acceptEdits` in the
@@ -254,12 +269,25 @@ command with the permission given to the first one.
 In the library:
 
 - **the answer command (`AnswerPermission`) has no field for the `input`** nor for the
-  suggestions: only the id, the decision and the message;
+  suggestions: only the id, the decision, the message and, for a question, the answers (`Answers`);
 - **whoever writes to stdin builds the answer from the request it read itself** from stdout, kept in
   a ledger of requests (`PermissionLedger`);
 - **each request is answered once.** Answering takes the request out of the ledger. It also leaves
   when `claude` cancels it, when the `tool_result` of its call arrives and when the turn ends. An id
-  that is not pending (already answered, cancelled, resolved or unknown) writes nothing.
+  that is not pending (already answered, cancelled, resolved or unknown) writes nothing;
+- **whoever answers a question only adds `answers`.** The `input` stays the one of the request, and
+  the writer puts the `answers` after it. The library checks the answers **before taking the request
+  out of the ledger** (the `TryTake` of the ledger and the writer use the same check). It refuses,
+  with an `ArgumentException`, and the request stays pending, when:
+  - the decision is not Allow (a Deny or an Allow always carries no answers);
+  - the tool of the request is not `AskUserQuestion`;
+  - the `input` of the request has no readable questions, or already has an `answers`;
+  - an answer names a question the request did not ask (the text is compared whole), or two answers
+    name the same question;
+  - an answer is empty or only blank space;
+  - an answer has a UTF-16 surrogate with no partner (half of a pair, for example a cut emoji),
+    which cannot be written as UTF-8;
+  - the answers together have more than 32,768 characters, the limit of `claude`.
 
 Since 2.1.321, `AskUserQuestion` denies the answer of a host that touches the `input` (field
 `afkTimeoutMs`). With the rule, that does not happen.
