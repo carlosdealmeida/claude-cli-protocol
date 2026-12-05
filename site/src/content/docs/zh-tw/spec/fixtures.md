@@ -54,12 +54,15 @@ fixture 是真實 `claude -p` 工作階段的錄製，保存在
 | `advisor` | 使用 `--advisor opus`，要求呼叫一次 advisor | `server_tool_use` 與 `advisor_tool_result` 區塊，結論是加密的 |
 | `workflow` | 要求一個只有一個階段、一個智慧體的 workflow | 帶 `local_workflow` 的 `system/background_tasks_changed`，以及 workflow 的 `system/task_*` 行 |
 | `stop-task` | 在背景執行 `sleep 60`，兩秒後送出 `stop_task` | 帶 `status: stopped` 的 `task_notification`、空的工作清單、`stop_task` 的回覆 |
+| `question-answered` | 透過 `AskUserQuestion` 要求模型提兩個問題（一個單選，帶預覽；一個多選），並回答這兩個問題 | 帶問題的請求、`tool_result` `Your questions have been answered: …` |
+| `question-typed` | 要求提一個問題，並以鍵入的文字回答 | `tool_result` `The user answered: …` |
+| `question-declined` | 要求提一個問題，並拒絕 | 帶拒絕訊息的錯誤 `tool_result` |
 
 共有 28 個已錄製的情境。腳本中還有第 29 個 `subagent-permission`，從未錄製過。二十份錄製來自 Claude Code
 2.1.331；`image` 的錄製來自 2.1.286，因為在 2026-11-25 的重新錄製中，模型沒有開啟圖片就作答了，而先前的
 錄製是唯一一份工具結果中帶有圖片的錄製。
 `bash-ansi`、`advisor`、`workflow` 與 `stop-task` 的錄製來自 2.1.330：它們是在 Claude Visual Chat 中錄製
-並從那裡帶過來的。
+並從那裡帶過來的。三份 `question-*` 的錄製來自 2.1.337：它們是在本儲存庫中錄製的。
 
 ## 預期結果
 
