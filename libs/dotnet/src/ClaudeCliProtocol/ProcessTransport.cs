@@ -263,7 +263,7 @@ namespace ClaudeCliProtocol
                     line = StdinWriter.Write(control.RequestId == null ? control with { RequestId = NewRequestId() } : control);
                     break;
                 case AnswerPermission answer:
-                    line = _ledger.TryTake(answer.RequestId, out var request) ? StdinWriter.Write(answer, request!) : null;
+                    line = _ledger.TryTake(answer, out var request) ? StdinWriter.Write(answer, request!) : null;
                     break;
                 default:
                     throw new NotSupportedException("This transport cannot write a " + command.GetType().Name + ".");

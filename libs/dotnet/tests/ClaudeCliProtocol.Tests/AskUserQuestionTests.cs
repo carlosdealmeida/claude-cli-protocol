@@ -104,5 +104,21 @@ namespace ClaudeCliProtocol.Tests
             var input = json == null ? default : Input(json);
             Assert.Null(AskUserQuestion.ReadQuestions(input));
         }
+
+        [Theory]
+        [MemberData(nameof(Joins))]
+        public void An_answer_joins_the_labels_and_the_typed_text(string[] labels, string? typed, string expected)
+        {
+            Assert.Equal(expected, AskUserQuestion.JoinAnswer(labels, typed));
+        }
+
+        public static TheoryData<string[], string?, string> Joins => new TheoryData<string[], string?, string>
+        {
+            { new[] { "Lint", "Unit tests" }, null, "Lint, Unit tests" },
+            { new string[0], "  my text ", "  my text " },
+            { new[] { "A" }, "   ", "A" },
+            { new[] { "A", "B" }, "free", "A, B, free" },
+            { new string[0], null, "" },
+        };
     }
 }

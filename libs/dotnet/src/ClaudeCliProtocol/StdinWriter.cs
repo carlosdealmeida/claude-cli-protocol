@@ -120,6 +120,10 @@ namespace ClaudeCliProtocol
         /// itself from the claude's stdout, taken from a <see cref="PermissionLedger"/> (which hands each request
         /// out once). It never passes a request, an input or suggestions that came with the command or from whoever
         /// sent it: that is the whole rule, and nothing here can enforce it for a caller that does otherwise.
+        /// The same goes for the text of an answer to a question: the host only adds answer text to questions that
+        /// exist, so <see cref="AnswerPermission.Answers"/> are checked against the questions of the request
+        /// (<see cref="ArgumentException"/> when they do not fit), and they go last in <c>updatedInput</c>, as an
+        /// <c>answers</c> object keyed by question text, in the order given.
         /// </summary>
         public static string Write(AnswerPermission answer, PermissionRequested request)
         {
@@ -127,6 +131,7 @@ namespace ClaudeCliProtocol
             if (request == null) throw new ArgumentNullException(nameof(request));
             if (!string.Equals(answer.RequestId, request.RequestId, StringComparison.Ordinal))
                 throw new ArgumentException("The answer names another request.", nameof(answer));
+            AskUserQuestion.CheckAnswers(answer, request);
             return Line(w =>
             {
                 w.WriteString("type", "control_response");
@@ -143,7 +148,21 @@ namespace ClaudeCliProtocol
                 {
                     w.WriteString("behavior", "allow");
                     w.WritePropertyName("updatedInput");
-                    if (request.Input.ValueKind == JsonValueKind.Undefined)
+                    if (answer.Answers.Count > 0)
+                    {
+                        // checked above: the input is an object with readable questions
+                        w.WriteStartObject();
+                        foreach (var property in request.Input.EnumerateObject())
+                        {
+                            w.WritePropertyName(property.Name);
+                            property.Value.WriteTo(w);
+                        }
+                        w.WriteStartObject("answers");
+                        foreach (var item in answer.Answers) w.WriteString(item.Question, item.Answer);
+                        w.WriteEndObject();
+                        w.WriteEndObject();
+                    }
+                    else if (request.Input.ValueKind == JsonValueKind.Undefined)
                     {
                         w.WriteStartObject();
                         w.WriteEndObject();

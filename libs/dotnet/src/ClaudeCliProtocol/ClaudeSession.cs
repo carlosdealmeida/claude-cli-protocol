@@ -148,7 +148,8 @@ namespace ClaudeCliProtocol
         /// comes back as a <see cref="ControlReplied"/>; <see cref="SendAsync(ControlCommand, out string, CancellationToken)"/>
         /// also tells that id. An answer to a permission request goes only when the request
         /// is pending, and takes it out: false, and nothing sent, for a request already answered, cancelled, resolved
-        /// or unknown. Nothing is sent, and the answer is false, once the transport has closed. True means the
+        /// or unknown. An answer whose <see cref="AnswerPermission.Answers"/> do not fit the request throws
+        /// <see cref="ArgumentException"/>, sends nothing and leaves the request pending. Nothing is sent, and the answer is false, once the transport has closed. True means the
         /// command was handed to the transport, not that the claude took it. What the
         /// transport throws is thrown here; an answer the transport failed to deliver stays taken out, because nobody
         /// knows whether the claude got it, and after that only an <see cref="Interrupt"/> frees the claude.
@@ -164,7 +165,7 @@ namespace ClaudeCliProtocol
             switch (command)
             {
                 case AnswerPermission answer:
-                    if (!_ledger.TryTake(answer.RequestId, out _)) return false;
+                    if (!_ledger.TryTake(answer, out _)) return false;
                     Raise();
                     await _transport.SendAsync(answer, ct).ConfigureAwait(false);
                     return true;

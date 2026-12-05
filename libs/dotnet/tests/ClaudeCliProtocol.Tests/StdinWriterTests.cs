@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Xunit;
@@ -363,7 +364,117 @@ namespace ClaudeCliProtocol.Tests
         public void The_answer_command_has_no_field_for_the_input_or_the_suggestions()
         {
             var properties = typeof(AnswerPermission).GetProperties().Select(p => p.Name).ToArray();
-            Assert.Equal(new[] { "RequestId", "Decision", "Message" }, properties);
+            Assert.Equal(new[] { "RequestId", "Decision", "Message", "Answers" }, properties);
+            Assert.Equal(typeof(IReadOnlyList<QuestionAnswer>), typeof(AnswerPermission).GetProperty("Answers")!.PropertyType);
+
+            var plain = new AnswerPermission("r", PermissionDecision.Allow);
+            Assert.Empty(plain.Answers);
+            Assert.Empty((plain with { Answers = null! }).Answers);
+            // two commands without answers are still equal
+            Assert.Equal(plain, new AnswerPermission("r", PermissionDecision.Allow) { Answers = null! });
+            Assert.NotEqual(plain, plain with { Answers = new[] { new QuestionAnswer("Q", "A") } });
+        }
+
+        private const string QuestionInput =
+            "{\"questions\":[{\"question\":\"Which one?\",\"header\":\"Pick\",\"options\":[{\"label\":\"A\",\"description\":\"first\"},{\"label\":\"B\",\"description\":\"second\"}],\"multiSelect\":false}]}";
+
+        private static PermissionRequested Asked(string input = QuestionInput, string tool = "AskUserQuestion") =>
+            new PermissionRequested("req-q", tool, tool, null, "toolu_q", J(input), null);
+
+        private static string AnswerLine(PermissionRequested request, params QuestionAnswer[] answers) =>
+            StdinWriter.Write(new AnswerPermission(request.RequestId, PermissionDecision.Allow) { Answers = answers }, request);
+
+        [Fact]
+        public void An_answer_with_answers_adds_them_after_the_input()
+        {
+            var line = AnswerLine(Asked(), new QuestionAnswer("Which one?", "B"));
+
+            Assert.Equal(
+                "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"req-q\",\"response\":{\"behavior\":\"allow\",\"updatedInput\":{\"questions\":[{\"question\":\"Which one?\",\"header\":\"Pick\",\"options\":[{\"label\":\"A\",\"description\":\"first\"},{\"label\":\"B\",\"description\":\"second\"}],\"multiSelect\":false}],\"answers\":{\"Which one?\":\"B\"}}}}}",
+                line);
+        }
+
+        [Fact]
+        public void Answers_keep_the_order_they_were_given()
+        {
+            var input = "{\"questions\":[{\"question\":\"First?\",\"options\":[{\"label\":\"a\"}]},{\"question\":\"Second?\",\"options\":[{\"label\":\"b\"}]}],\"metadata\":{\"source\":\"x\"}}";
+
+            var updated = Parse(AnswerLine(Asked(input), new QuestionAnswer("Second?", "b"), new QuestionAnswer("First?", "a")))
+                .GetProperty("response").GetProperty("response").GetProperty("updatedInput");
+
+            Assert.Equal(new[] { "questions", "metadata", "answers" }, Names(updated));
+            Assert.Equal(new[] { "Second?", "First?" }, Names(updated.GetProperty("answers")));
+            Assert.Equal("b", updated.GetProperty("answers").GetProperty("Second?").GetString());
+        }
+
+        [Fact]
+        public void Answers_with_accents_and_line_breaks_stay_one_ascii_line()
+        {
+            var text = "Não sei\nTalvez 🙂";
+
+            var line = AnswerLine(Asked(), new QuestionAnswer("Which one?", text));
+
+            var answers = Parse(line).GetProperty("response").GetProperty("response").GetProperty("updatedInput").GetProperty("answers");
+            Assert.Equal(text, answers.GetProperty("Which one?").GetString());
+        }
+
+        public static TheoryData<string> RefusedAnswers => new TheoryData<string>
+        {
+            "deny", "allow-always", "bash", "unknown-question", "same-question-twice", "empty", "blank",
+            "input-with-answers", "input-without-questions", "too-long",
+        };
+
+        [Theory]
+        [MemberData(nameof(RefusedAnswers))]
+        public void Answers_are_refused_where_they_do_not_belong(string which)
+        {
+            var request = Asked();
+            var decision = PermissionDecision.Allow;
+            var answers = new[] { new QuestionAnswer("Which one?", "B") };
+            switch (which)
+            {
+                case "deny": decision = PermissionDecision.Deny; break;
+                case "allow-always": decision = PermissionDecision.AllowAlways; break;
+                case "bash": request = Asked("{\"command\":\"ls\"}", "Bash"); break;
+                case "unknown-question": answers = new[] { new QuestionAnswer("Another?", "B") }; break;
+                case "same-question-twice": answers = new[] { new QuestionAnswer("Which one?", "A"), new QuestionAnswer("Which one?", "B") }; break;
+                case "empty": answers = new[] { new QuestionAnswer("Which one?", "") }; break;
+                case "blank": answers = new[] { new QuestionAnswer("Which one?", "   ") }; break;
+                case "input-with-answers":
+                    request = Asked(QuestionInput.Substring(0, QuestionInput.Length - 1) + ",\"answers\":{\"Which one?\":\"A\"}}");
+                    break;
+                case "input-without-questions": request = Asked("{\"other\":1}"); break;
+                case "too-long": answers = new[] { new QuestionAnswer("Which one?", new string('x', AskUserQuestion.MaxAnswersLength + 1)) }; break;
+            }
+
+            var command = new AnswerPermission(request.RequestId, decision) { Answers = answers };
+
+            var error = Assert.Throws<ArgumentException>(() => StdinWriter.Write(command, request));
+            Assert.Equal("answer", error.ParamName);
+        }
+
+        [Fact]
+        public void Answers_that_add_up_to_the_limit_are_accepted()
+        {
+            var input = "{\"questions\":[{\"question\":\"A?\",\"options\":[]},{\"question\":\"B?\",\"options\":[]}]}";
+            var half = AskUserQuestion.MaxAnswersLength / 2;
+
+            var line = AnswerLine(Asked(input), new QuestionAnswer("A?", new string('x', half)), new QuestionAnswer("B?", new string('y', half)));
+
+            Assert.NotNull(line);
+            Assert.Throws<ArgumentException>(() =>
+                AnswerLine(Asked(input), new QuestionAnswer("A?", new string('x', half)), new QuestionAnswer("B?", new string('y', half + 1))));
+        }
+
+        [Fact]
+        public void Without_answers_a_question_is_answered_as_always()
+        {
+            var request = Asked();
+
+            var line = StdinWriter.Write(new AnswerPermission("req-q", PermissionDecision.Allow), request);
+
+            var updated = Parse(line).GetProperty("response").GetProperty("response").GetProperty("updatedInput");
+            Assert.Equal(Canonical(request.Input), Canonical(updated));
         }
 
         [Fact]

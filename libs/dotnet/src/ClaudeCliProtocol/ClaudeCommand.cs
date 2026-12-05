@@ -42,7 +42,27 @@ namespace ClaudeCliProtocol
     /// tool's input nor the permission suggestions: whoever writes the answer to the claude's stdin takes both from
     /// the request it received from the claude itself (<see cref="StdinWriter.Write(AnswerPermission, PermissionRequested)"/>).
     /// </summary>
-    public sealed record AnswerPermission(string RequestId, PermissionDecision Decision, string? Message = null) : ClaudeCommand;
+    public sealed record AnswerPermission(string RequestId, PermissionDecision Decision, string? Message = null) : ClaudeCommand
+    {
+        private IReadOnlyList<QuestionAnswer> _answers = Array.Empty<QuestionAnswer>();
+
+        /// <summary>
+        /// The answers to the questions of an <c>AskUserQuestion</c> request, in the order they are written; empty
+        /// (the default, and what null becomes) writes none. Only a <see cref="PermissionDecision.Allow"/> of that
+        /// tool carries answers, and each one answers a question the request really asked: see
+        /// <see cref="AskUserQuestion"/> and <see cref="StdinWriter.Write(AnswerPermission, PermissionRequested)"/>.
+        /// </summary>
+        public IReadOnlyList<QuestionAnswer> Answers
+        {
+            get => _answers;
+            init => _answers = value ?? Array.Empty<QuestionAnswer>();
+        }
+    }
+
+    /// <summary>The answer to one question of an <c>AskUserQuestion</c> request.</summary>
+    /// <param name="Question">The full text of the question, as the request sent it (it is the key of the answer).</param>
+    /// <param name="Answer">The answer: a label, the labels joined (see <see cref="AskUserQuestion.JoinAnswer"/>) or typed text.</param>
+    public sealed record QuestionAnswer(string Question, string Answer);
 
     /// <summary>
     /// A control request. <see cref="RequestId"/> is set by whoever sends the request (a session does it); a caller

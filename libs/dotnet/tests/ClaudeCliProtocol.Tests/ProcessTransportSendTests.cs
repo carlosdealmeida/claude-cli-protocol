@@ -157,6 +157,27 @@ namespace ClaudeCliProtocol.Tests
         }
 
         [Fact]
+        public async Task The_answers_reach_the_stdin()
+        {
+            var input = "{\"questions\":[{\"question\":\"Which one?\",\"options\":[{\"label\":\"A\"},{\"label\":\"B\"}]}]}";
+            var asked = "{\"type\":\"control_request\",\"request_id\":\"req-q\",\"request\":{\"subtype\":\"can_use_tool\"," +
+                "\"tool_name\":\"AskUserQuestion\",\"tool_use_id\":\"toolu_q\",\"input\":" + input + "}}";
+            await using var transport = await Started(("FAKE_CLAUDE_SCRIPT", FakeClaudeHost.Script(asked)));
+            await Next(transport);
+
+            await Assert.ThrowsAsync<ArgumentException>(() => transport.SendAsync(
+                new AnswerPermission("req-q", PermissionDecision.Allow) { Answers = new[] { new QuestionAnswer("Not asked?", "A") } },
+                CancellationToken.None));
+            await transport.SendAsync(
+                new AnswerPermission("req-q", PermissionDecision.Allow) { Answers = new[] { new QuestionAnswer("Which one?", "Não\nsei") } },
+                CancellationToken.None);
+
+            var updated = J(await Written(transport)).GetProperty("response").GetProperty("response").GetProperty("updatedInput");
+            Assert.Equal(new[] { "questions", "answers" }, updated.EnumerateObject().Select(p => p.Name).ToArray());
+            Assert.Equal("Não\nsei", updated.GetProperty("answers").GetProperty("Which one?").GetString());
+        }
+
+        [Fact]
         public async Task A_second_answer_writes_nothing()
         {
             await using var transport = await Started(("FAKE_CLAUDE_SCRIPT", FakeClaudeHost.Script(CanUseTool)));

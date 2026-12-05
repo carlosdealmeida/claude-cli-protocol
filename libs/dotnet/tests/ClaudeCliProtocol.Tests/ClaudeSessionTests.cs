@@ -313,6 +313,31 @@ namespace ClaudeCliProtocol.Tests
         }
 
         [Fact]
+        public async Task A_wrong_answer_throws_and_sends_nothing()
+        {
+            var transport = new ScriptedTransport();
+            await using var session = new ClaudeSession(transport);
+            transport.Enqueue("{\"type\":\"control_request\",\"request_id\":\"req_q\",\"request\":{\"subtype\":\"can_use_tool\"," +
+                "\"tool_name\":\"AskUserQuestion\",\"tool_use_id\":\"toolu_q\",\"input\":{\"questions\":[{\"question\":\"Which one?\"," +
+                "\"options\":[{\"label\":\"A\"},{\"label\":\"B\"}]}]}}}");
+            transport.Close();
+
+            await foreach (var e in session.ReadEventsAsync())
+            {
+                if (!(e is PermissionRequested)) continue;
+                var wrong = new AnswerPermission("req_q", PermissionDecision.Allow) { Answers = new[] { new QuestionAnswer("Not asked?", "A") } };
+                await Assert.ThrowsAsync<ArgumentException>(() => session.SendAsync(wrong));
+                Assert.Empty(transport.Sent);
+                Assert.Equal("req_q", Assert.Single(session.PendingPermissions).RequestId);
+
+                var right = new AnswerPermission("req_q", PermissionDecision.Allow) { Answers = new[] { new QuestionAnswer("Which one?", "B") } };
+                Assert.True(await session.SendAsync(right));
+                Assert.Equal(right, Assert.Single(transport.Sent));
+                Assert.Empty(session.PendingPermissions);
+            }
+        }
+
+        [Fact]
         public async Task A_request_the_claude_resolves_by_itself_cannot_be_answered()
         {
             var transport = new ScriptedTransport();

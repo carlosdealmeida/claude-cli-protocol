@@ -29,6 +29,64 @@ public static class AskUserQuestion
     /// <summary>The message the claude expects when the user declines to answer (a <c>Deny</c> carries it).</summary>
     public const string DeclineMessage = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 
+    /// <summary>What goes between the labels of a multiple-choice answer, and before the typed text.</summary>
+    public const string AnswerSeparator = ", ";
+
+    /// <summary>The most characters (UTF-16 units) the answers of one request may have together; the claude refuses more.</summary>
+    public const int MaxAnswersLength = 32768;
+
+    /// <summary>
+    /// Joins the chosen labels, in the order given, with <see cref="AnswerSeparator"/>, and puts the typed text last as
+    /// it is (not trimmed). Typed text that is null or only blank space is left out.
+    /// </summary>
+    public static string JoinAnswer(IEnumerable<string> labels, string? typed)
+    {
+        if (labels == null) throw new ArgumentNullException(nameof(labels));
+        var parts = new List<string>(labels);
+        if (!string.IsNullOrWhiteSpace(typed)) parts.Add(typed!);
+        return string.Join(AnswerSeparator, parts);
+    }
+
+    /// <summary>
+    /// The rule for the answers of an <see cref="AnswerPermission"/>: nothing to check without answers. With answers,
+    /// the decision must be <see cref="PermissionDecision.Allow"/> and the request one of this tool whose input has
+    /// readable questions (<see cref="ReadQuestions"/>) and no <c>answers</c> yet. Each answer names a question of
+    /// the input (compared exactly), no question is answered twice, no answer is empty or only blank space, and the
+    /// answers together have at most <see cref="MaxAnswersLength"/> characters.
+    /// </summary>
+    /// <exception cref="ArgumentException">Which rule failed, for the parameter <c>answer</c>.</exception>
+    internal static void CheckAnswers(AnswerPermission answer, PermissionRequested request)
+    {
+        var answers = answer.Answers;
+        if (answers.Count == 0) return;
+        if (answer.Decision != PermissionDecision.Allow)
+            throw new ArgumentException("Answers go only with an Allow.", nameof(answer));
+        if (!string.Equals(request.ToolName, ToolName, StringComparison.Ordinal))
+            throw new ArgumentException("Answers go only to a request of the " + ToolName + " tool.", nameof(answer));
+        var questions = ReadQuestions(request.Input);
+        if (questions == null)
+            throw new ArgumentException("The request has no readable questions to answer.", nameof(answer));
+        if (request.Input.TryGetProperty("answers", out _))
+            throw new ArgumentException("The request input already has answers.", nameof(answer));
+
+        var asked = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var question in questions) asked.Add(question.Question);
+        var answered = new HashSet<string>(StringComparer.Ordinal);
+        long length = 0;
+        foreach (var item in answers)
+        {
+            if (item == null || item.Question == null || !asked.Contains(item.Question))
+                throw new ArgumentException("An answer names a question the request did not ask.", nameof(answer));
+            if (!answered.Add(item.Question))
+                throw new ArgumentException("A question is answered twice.", nameof(answer));
+            if (string.IsNullOrWhiteSpace(item.Answer))
+                throw new ArgumentException("An answer is empty or only blank space.", nameof(answer));
+            length += item.Answer.Length;
+        }
+        if (length > MaxAnswersLength)
+            throw new ArgumentException("The answers together have more than " + MaxAnswersLength + " characters.", nameof(answer));
+    }
+
     /// <summary>
     /// Reads the questions out of the <c>input</c> of an <c>AskUserQuestion</c> request, in order. The result is
     /// null when the input cannot be read as a whole, so that no host answers only part of the questions: there is
