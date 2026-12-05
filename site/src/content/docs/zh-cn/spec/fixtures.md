@@ -54,12 +54,15 @@ Delphi 库也将通过同样的这些。
 | `advisor` | 使用 `--advisor opus`，请求调用一次 advisor | `server_tool_use` 和 `advisor_tool_result` 块，结论是加密的 |
 | `workflow` | 请求一个只有一个阶段、一个智能体的 workflow | 带 `local_workflow` 的 `system/background_tasks_changed`，以及 workflow 的 `system/task_*` 行 |
 | `stop-task` | 在后台运行 `sleep 60`，两秒后发送 `stop_task` | 带 `status: stopped` 的 `task_notification`、空的任务列表、`stop_task` 的回复 |
+| `question-answered` | 通过 `AskUserQuestion` 要求模型提两个问题（一个单选，带预览；一个多选），并回答这两个问题 | 带问题的请求、`tool_result` `Your questions have been answered: …` |
+| `question-typed` | 要求提一个问题，并用键入的文本回答 | `tool_result` `The user answered: …` |
+| `question-declined` | 要求提一个问题，并拒绝 | 带拒绝消息的错误 `tool_result` |
 
 共有 28 个已录制的场景。脚本中还有第 29 个 `subagent-permission`，从未录制过。二十份录制来自 Claude Code
 2.1.331；`image` 的录制来自 2.1.286，因为在 2026-11-25 的重新录制中，模型没有打开图片就作答了，而之前的
 录制是唯一一份工具结果中带图片的录制。
 `bash-ansi`、`advisor`、`workflow` 和 `stop-task` 的录制来自 2.1.330：它们是在 Claude Visual Chat 中录制
-并从那里带过来的。
+并从那里带过来的。三份 `question-*` 的录制来自 2.1.337：它们是在本仓库中录制的。
 
 ## 预期结果
 

@@ -226,6 +226,19 @@ description: 两个方向的控制请求——从宿主到 claude，从 claude �
 这条消息以 `is_error: true` 的 `tool_result` 文本到达模型。在 `denied` 场景中，模型读到消息后在
 `result` 中说明它没有创建文件。
 
+**回答一个问题**：`AskUserQuestion` 通过同一个权限请求来提问（见
+[事件](../eventos/#一个问题askuserquestion)），回复是一个允许，在 `input` 之后带上 `answers` 对象，
+`input` 原样放回。每个回答的键是问题的完整文本。在 `question-answered` 场景中，第 44 行的请求有两个问题，
+写入 stdin 的那一行回答了这两个问题：
+
+<!-- stdin -->
+```json
+{"type":"control_response","response":{"subtype":"success","request_id":"77fde018-913a-467b-bbea-73675b40e7ab","response":{"behavior":"allow","updatedInput":{"questions":[{"question":"Which database should the demo use?","header":"Database","options":[{"label":"PostgreSQL","description":"Relational, with JSON","preview":"services:\n  db:\n    image: postgres"},{"label":"SQLite","description":"One file, no server","preview":"DATABASE_URL=sqlite:///demo.db"},{"label":"MySQL","description":"Relational, widely hosted"}],"multiSelect":false},{"question":"Which checks should run on each commit?","header":"Checks","options":[{"label":"Unit tests","description":"Fast, run locally"},{"label":"Lint","description":"Style and simple bugs"},{"label":"Build","description":"Compiles every project"}],"multiSelect":true}],"answers":{"Which database should the demo use?":"PostgreSQL","Which checks should run on each commit?":"Lint, Unit tests"}}}}}
+```
+
+`claude` 在第 48 行的 `tool_use_result` 中把回答交还给模型，`tool_result` 的文本也重复了这些回答。拒绝这个问题就是一个
+拒绝，附上 `claude` 期望的消息（见[事件](../eventos/#一个问题askuserquestion)）。
+
 :::note[退出计划模式]
 计划的结束是一个 `ExitPlanMode` 的权限请求。要退出计划模式并按计划继续，录制器先发送
 `set_permission_mode` 切换到下一个模式（`plan` 场景中为 `acceptEdits`，`plan-auto` 中为 `auto`），然后
@@ -243,12 +256,22 @@ description: 两个方向的控制请求——从宿主到 claude，从 claude �
 
 在库中：
 
-- **回复命令（`AnswerPermission`）没有 `input` 字段**，也没有建议字段：只有 id、决定和消息；
+- **回复命令（`AnswerPermission`）没有 `input` 字段**，也没有建议字段：只有 id、决定、消息，以及（对于问题）回答（`Answers`）；
 - **写入 stdin 的一方用它自己从 stdout 读到的请求来组装回复**，这些请求保存在请求簿
   （`PermissionLedger`）中；
 - **每个请求只回复一次。** 回复会把请求从簿中取出。`claude` 取消请求、该调用的 `tool_result` 到达、
   或这一轮对话结束时，请求也会被移出。不在待处理状态的 id（已回复、已取消、已解决或未知）不会写出任何
-  内容。
+  内容；
+- **回答问题的一方只添加 `answers`。** `input` 仍是请求中的那一个，写入方把 `answers` 放在它后面。库在
+  **把请求从簿中取出之前**检查这些回答（簿的 `TryTake` 和写入方使用同一个检查）。出现下列情况时，库会抛出
+  `ArgumentException` 并拒绝，请求仍留在待处理状态：
+  - 决定不是允许（拒绝或始终允许都不带回答）；
+  - 请求的工具不是 `AskUserQuestion`；
+  - 请求的 `input` 没有可读的问题，或已经带有 `answers`；
+  - 某个回答指向请求没有提出的问题（文本整个比较），或两个回答指向同一个问题；
+  - 某个回答为空或只有空白；
+  - 某个回答含有没有配对的 UTF-16 代理项（一对中的一半，例如被截断的 emoji），无法写成 UTF-8；
+  - 各回答合计超过 32,768 个字符，这是 `claude` 的上限。
 
 从 2.1.321 起，`AskUserQuestion` 会拒绝修改了 `input` 的宿主的回复（字段 `afkTimeoutMs`）。遵守这条规则，
 就不会出现这种情况。
