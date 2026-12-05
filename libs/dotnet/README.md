@@ -7,7 +7,7 @@ for .NET: typed events, commands, a session and swappable transports. No UI and 
 
 ## Status
 
-**Version 0.2.1 is the third release.** The library reads and writes the protocol, starts the
+**Version 0.3.0 is the fourth release.** The library reads and writes the protocol, starts the
 `claude -p` of the machine (`ProcessTransport`) and passes the 56 recordings of the repository, on
 both targets. The transport is tested against a make-believe `claude`; against a real one (2.1.331,
 on Windows) it has run once, with one short message, in a test that runs only when asked. Follow the

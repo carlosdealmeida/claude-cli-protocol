@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 - **The `AskUserQuestion` tool.** `AskUserQuestion.ReadQuestions` reads the questions out of the `input` of a permission request (`AskedQuestion` and `QuestionOption`). It is strict: when one item cannot be read, the whole input is unreadable (null), so that no host answers only part of the questions. `AskUserQuestion.ReadResult` reads the text of the claude's result into a `QuestionResult`, with one of five `QuestionOutcome`s and the answers when they can be deciphered. `SplitAnswer` takes an answer apart into its labels and its typed text (`AnswerParts`), and `JoinAnswer` puts it together. `ToolName`, `DeclineMessage`, `AnswerSeparator` and `MaxAnswersLength` are public.
 - **`AnswerPermission.Answers`,** the answers to the questions of a request, as `QuestionAnswer`s. It is an `init` property, not a constructor parameter, so the three-parameter constructor stays and a host of the 0.2 compiles unchanged; `null` is the empty list. Only an `Allow` carries answers. `StdinWriter` writes them as an `answers` object after the `input` in `updatedInput`.
