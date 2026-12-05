@@ -99,6 +99,8 @@ namespace ClaudeCliProtocol.Tests
         [InlineData(@"{""questions"":[{""question"":3}]}")]
         [InlineData(@"{""questions"":[{""question"":""""}]}")]
         [InlineData(@"{""questions"":[{""question"":"" ""}]}")]
+        [InlineData(@"{""questions"":[{""question"":""Q\ud800""}]}")]
+        [InlineData(@"{""questions"":[{""question"":""Q"",""options"":[{""label"":""A\udc00""}]}]}")]
         public void Questions_that_cannot_be_read_give_null(string? json)
         {
             var input = json == null ? default : Input(json);
@@ -120,5 +122,18 @@ namespace ClaudeCliProtocol.Tests
             { new[] { "A", "B" }, "free", "A, B, free" },
             { new string[0], null, "" },
         };
+
+        [Fact]
+        public void A_header_description_or_preview_with_a_lone_surrogate_is_not_text()
+        {
+            var questions = AskUserQuestion.ReadQuestions(Input(@"{""questions"":[{""question"":""Q"",""header"":""H\ud800"",""options"":[
+                {""label"":""A"",""description"":""D\ud800"",""preview"":""P\ud800""}]}]}"));
+
+            var question = Assert.Single(questions!);
+            Assert.Equal("", question.Header);
+            var option = Assert.Single(question.Options);
+            Assert.Null(option.Description);
+            Assert.Null(option.Preview);
+        }
     }
 }

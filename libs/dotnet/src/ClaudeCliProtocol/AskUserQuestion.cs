@@ -51,7 +51,8 @@ public static class AskUserQuestion
     /// The rule for the answers of an <see cref="AnswerPermission"/>: nothing to check without answers. With answers,
     /// the decision must be <see cref="PermissionDecision.Allow"/> and the request one of this tool whose input has
     /// readable questions (<see cref="ReadQuestions"/>) and no <c>answers</c> yet. Each answer names a question of
-    /// the input (compared exactly), no question is answered twice, no answer is empty or only blank space, and the
+    /// the input (compared exactly), no question is answered twice, no answer is empty, only blank space or has a
+    /// UTF-16 surrogate with no partner (it could not be written as UTF-8), and the
     /// answers together have at most <see cref="MaxAnswersLength"/> characters.
     /// </summary>
     /// <exception cref="ArgumentException">Which rule failed, for the parameter <c>answer</c>.</exception>
@@ -81,6 +82,8 @@ public static class AskUserQuestion
                 throw new ArgumentException("A question is answered twice.", nameof(answer));
             if (string.IsNullOrWhiteSpace(item.Answer))
                 throw new ArgumentException("An answer is empty or only blank space.", nameof(answer));
+            if (HasLoneSurrogate(item.Answer))
+                throw new ArgumentException("An answer has a UTF-16 surrogate with no partner (for example a cut inside an emoji).", nameof(answer));
             length += item.Answer.Length;
         }
         if (length > MaxAnswersLength)
@@ -137,7 +140,38 @@ public static class AskUserQuestion
         return new AskedQuestion(text!, Text(item, "header") ?? "", multiSelect, options);
     }
 
-    /// <summary>The property as text, or null when it is missing or is not a JSON string.</summary>
-    private static string? Text(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    /// <summary>
+    /// The property as text, or null when it is missing, is not a JSON string, or is a string that cannot be read as
+    /// text (an escaped surrogate with no partner, which makes <c>GetString</c> throw).
+    /// </summary>
+    private static string? Text(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String) return null;
+        try
+        {
+            return value.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Whether the text has a UTF-16 surrogate with no partner, which JSON cannot carry as UTF-8.</summary>
+    private static bool HasLoneSurrogate(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i]))
+            {
+                if (i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) i++;
+                else return true;
+            }
+            else if (char.IsLowSurrogate(text[i]))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }

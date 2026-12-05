@@ -421,7 +421,7 @@ namespace ClaudeCliProtocol.Tests
         public static TheoryData<string> RefusedAnswers => new TheoryData<string>
         {
             "deny", "allow-always", "bash", "unknown-question", "same-question-twice", "empty", "blank",
-            "input-with-answers", "input-without-questions", "too-long",
+            "input-with-answers", "input-without-questions", "too-long", "lone-surrogate", "lone-surrogate-in-the-input",
         };
 
         [Theory]
@@ -444,6 +444,8 @@ namespace ClaudeCliProtocol.Tests
                     request = Asked(QuestionInput.Substring(0, QuestionInput.Length - 1) + ",\"answers\":{\"Which one?\":\"A\"}}");
                     break;
                 case "input-without-questions": request = Asked("{\"other\":1}"); break;
+                case "lone-surrogate": answers = new[] { new QuestionAnswer("Which one?", "x\uD83D") }; break;
+                case "lone-surrogate-in-the-input": request = Asked("{\"questions\":[{\"question\":\"Q\\ud800\",\"options\":[]}]}"); break;
                 case "too-long": answers = new[] { new QuestionAnswer("Which one?", new string('x', AskUserQuestion.MaxAnswersLength + 1)) }; break;
             }
 

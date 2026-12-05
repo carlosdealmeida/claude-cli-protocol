@@ -194,6 +194,30 @@ namespace ClaudeCliProtocol.Tests
         }
 
         [Fact]
+        public void An_answer_with_a_lone_surrogate_leaves_the_request_pending()
+        {
+            var ledger = new PermissionLedger();
+            ledger.Observe(Question("q1"));
+
+            Assert.Throws<ArgumentException>(() => ledger.TryTake(Answered("q1", "Which one?", "x\uD83D"), out _));
+
+            Assert.Equal("q1", Assert.Single(ledger.Pending).RequestId);
+            Assert.True(ledger.TryTake(Answered("q1", "Which one?", "x\U0001F642"), out _));
+        }
+
+        [Fact]
+        public void An_unreadable_input_refuses_answers_with_an_argument_exception_and_stays_pending()
+        {
+            var ledger = new PermissionLedger();
+            ledger.Observe(new PermissionRequested("q2", "AskUserQuestion", "AskUserQuestion", null, "toolu_q2",
+                J("{\"questions\":[{\"question\":\"Q\\ud800\",\"options\":[]}]}"), null));
+
+            Assert.Throws<ArgumentException>(() => ledger.TryTake(Answered("q2", "Q\uD800", "A"), out _));
+
+            Assert.Single(ledger.Pending);
+        }
+
+        [Fact]
         public void An_unknown_request_is_false_without_a_check()
         {
             var ledger = new PermissionLedger();
