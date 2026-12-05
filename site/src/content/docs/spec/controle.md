@@ -229,6 +229,21 @@ quando são uma lista.
 A mensagem chega ao modelo como o texto de um `tool_result` com `is_error: true`. No cenário
 `denied`, o modelo lê a mensagem e explica no `result` que não criou o arquivo.
 
+**Responder uma pergunta**: o `AskUserQuestion` pergunta pelo mesmo pedido de permissão (ver
+[Eventos](../eventos/#uma-pergunta-askuserquestion)), e a resposta é um Permitir com o objeto
+`answers` depois do `input`, que volta como veio. A chave de cada resposta é o texto inteiro da
+pergunta. No cenário `question-answered`, o pedido da linha 44 tem duas perguntas, e a linha para
+o stdin responde às duas:
+
+<!-- stdin -->
+```json
+{"type":"control_response","response":{"subtype":"success","request_id":"77fde018-913a-467b-bbea-73675b40e7ab","response":{"behavior":"allow","updatedInput":{"questions":[{"question":"Which database should the demo use?","header":"Database","options":[{"label":"PostgreSQL","description":"Relational, with JSON","preview":"services:\n  db:\n    image: postgres"},{"label":"SQLite","description":"One file, no server","preview":"DATABASE_URL=sqlite:///demo.db"},{"label":"MySQL","description":"Relational, widely hosted"}],"multiSelect":false},{"question":"Which checks should run on each commit?","header":"Checks","options":[{"label":"Unit tests","description":"Fast, run locally"},{"label":"Lint","description":"Style and simple bugs"},{"label":"Build","description":"Compiles every project"}],"multiSelect":true}],"answers":{"Which database should the demo use?":"PostgreSQL","Which checks should run on each commit?":"Lint, Unit tests"}}}}}
+```
+
+O `claude` devolve as respostas ao modelo no `tool_use_result` da linha 48, e o texto do
+`tool_result` as repete. Recusar a pergunta é um Negar, com a mensagem que o `claude` espera (ver
+[Eventos](../eventos/#uma-pergunta-askuserquestion)).
+
 :::note[Sair do modo plan]
 O fim de um plano é um pedido de permissão de `ExitPlanMode`. Para sair do plan e seguir com o
 plano, o gravador manda primeiro um `set_permission_mode` para o modo seguinte (`acceptEdits` no
@@ -251,12 +266,25 @@ dada ao primeiro.
 Na lib:
 
 - **o comando de resposta (`AnswerPermission`) não tem campo para o `input`** nem para as
-  sugestões: só o id, a decisão e a mensagem;
+  sugestões: só o id, a decisão, a mensagem e, numa pergunta, as respostas (`Answers`);
 - **quem escreve no stdin monta a resposta com o pedido que ele mesmo leu** do stdout, guardado num
   livro de pedidos (`PermissionLedger`);
 - **cada pedido é respondido uma vez.** Responder tira o pedido do livro. Ele também sai quando o
   `claude` o cancela, quando chega o `tool_result` da chamada dele e quando o turno termina. Um id
-  que não está pendente (já respondido, cancelado, resolvido ou desconhecido) não escreve nada.
+  que não está pendente (já respondido, cancelado, resolvido ou desconhecido) não escreve nada;
+- **quem responde a uma pergunta só acrescenta `answers`.** O `input` continua sendo o do pedido, e
+  o escritor põe o `answers` depois dele. A lib confere as respostas **antes de tirar o pedido do
+  livro** (o `TryTake` do livro e o escritor usam a mesma conferência). Ela recusa, com um
+  `ArgumentException`, e o pedido continua pendente, quando:
+  - a decisão não é Permitir (um Negar ou um Permitir sempre não leva respostas);
+  - a ferramenta do pedido não é o `AskUserQuestion`;
+  - o `input` do pedido não tem perguntas legíveis, ou já traz um `answers`;
+  - uma resposta cita uma pergunta que o pedido não fez (o texto é comparado por inteiro), ou duas
+    respostas citam a mesma pergunta;
+  - uma resposta é vazia ou só espaços;
+  - uma resposta tem um substituto UTF-16 solto (uma metade de par, por exemplo um emoji cortado),
+    que não dá para escrever em UTF-8;
+  - as respostas somam mais de 32.768 caracteres, o teto do `claude`.
 
 Desde a 2.1.321, o `AskUserQuestion` nega a resposta de um host que mexe no `input` (campo
 `afkTimeoutMs`). Com a regra, isso não acontece.
