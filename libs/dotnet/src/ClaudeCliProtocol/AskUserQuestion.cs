@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 
 namespace ClaudeCliProtocol;
@@ -16,6 +17,39 @@ public sealed record QuestionOption(string Label, string? Description, string? P
 /// <param name="MultiSelect">Whether more than one option can be chosen.</param>
 /// <param name="Options">The choices, in order; empty when the request sent none.</param>
 public sealed record AskedQuestion(string Question, string Header, bool MultiSelect, IReadOnlyList<QuestionOption> Options);
+
+/// <summary>How the claude's result for an <c>AskUserQuestion</c> call reads.</summary>
+public enum QuestionOutcome
+{
+    /// <summary>The user chose from the options (<c>Your questions have been answered: …</c>).</summary>
+    AnsweredWithOptions,
+
+    /// <summary>The user answered in words (<c>The user answered: …</c>).</summary>
+    AnsweredInWords,
+
+    /// <summary>The user replied in the message box instead (<c>The user responded: …</c>); the text has no pairs.</summary>
+    Responded,
+
+    /// <summary>The user did not answer (<c>The user did not answer the questions.</c>).</summary>
+    NotAnswered,
+
+    /// <summary>A null or empty text, or any other: nothing is read from it.</summary>
+    Other,
+}
+
+/// <summary>What <see cref="AskUserQuestion.ReadResult"/> read.</summary>
+/// <param name="Outcome">The kind of result.</param>
+/// <param name="Answers">
+/// The answers, one per question the text answers, in the order of the questions: empty for
+/// <see cref="QuestionOutcome.NotAnswered"/>; null when the kind has none (<see cref="QuestionOutcome.Responded"/>,
+/// <see cref="QuestionOutcome.Other"/>) or when the text could not be deciphered.
+/// </param>
+public sealed record QuestionResult(QuestionOutcome Outcome, IReadOnlyList<QuestionAnswer>? Answers);
+
+/// <summary>An answer taken apart by <see cref="AskUserQuestion.SplitAnswer"/>.</summary>
+/// <param name="Labels">The labels of the question's options that the answer holds, in the order they came, each once.</param>
+/// <param name="Typed">The text that is not a label, or null when there is none.</param>
+public sealed record AnswerParts(IReadOnlyList<string> Labels, string? Typed);
 
 /// <summary>
 /// The <c>AskUserQuestion</c> tool of the claude: it asks the user questions through a permission request, and the
@@ -88,6 +122,126 @@ public static class AskUserQuestion
         }
         if (length > MaxAnswersLength)
             throw new ArgumentException("The answers together have more than " + MaxAnswersLength + " characters.", nameof(answer));
+    }
+
+    private const string AnsweredWithOptionsPrefix = "Your questions have been answered: ";
+    private const string AnsweredInWordsPrefix = "The user answered: ";
+    private const string RespondedPrefix = "The user responded: ";
+    private const string NotAnsweredText = "The user did not answer the questions.";
+
+    /// <summary>
+    /// Reads the text of the claude's result for an <c>AskUserQuestion</c> call. It never throws: what cannot be read
+    /// is <see cref="QuestionOutcome.Other"/>, or a kind with <c>Answers</c> null. The three answer prefixes are
+    /// compared as they come (ordinal, at the very start of the text); only the not-answered sentence is compared
+    /// after trimming. The answers are deciphered from the text with the <paramref name="questions"/> of the same
+    /// call: each one is found by <c>"question"="</c>, and what follows its closing quote (annotations, the closing
+    /// sentence) is dropped. A text that cannot be deciphered (a mark twice, text before the first mark, no mark, a
+    /// null or empty list of questions) keeps its kind and has no answers.
+    /// </summary>
+    public static QuestionResult ReadResult(string? text, IReadOnlyList<AskedQuestion>? questions)
+    {
+        if (string.IsNullOrEmpty(text)) return new QuestionResult(QuestionOutcome.Other, null);
+        if (string.Equals(text!.Trim(), NotAnsweredText, StringComparison.Ordinal))
+            return new QuestionResult(QuestionOutcome.NotAnswered, Array.Empty<QuestionAnswer>());
+        if (text.StartsWith(RespondedPrefix, StringComparison.Ordinal))
+            return new QuestionResult(QuestionOutcome.Responded, null);
+        if (text.StartsWith(AnsweredWithOptionsPrefix, StringComparison.Ordinal))
+            return new QuestionResult(QuestionOutcome.AnsweredWithOptions,
+                Decipher(text.Substring(AnsweredWithOptionsPrefix.Length), questions));
+        if (text.StartsWith(AnsweredInWordsPrefix, StringComparison.Ordinal))
+            return new QuestionResult(QuestionOutcome.AnsweredInWords,
+                Decipher(text.Substring(AnsweredInWordsPrefix.Length), questions));
+        return new QuestionResult(QuestionOutcome.Other, null);
+    }
+
+    private static IReadOnlyList<QuestionAnswer>? Decipher(string body, IReadOnlyList<AskedQuestion>? questions)
+    {
+        if (questions == null || questions.Count == 0) return null;
+
+        var found = new List<(int Order, int Start, int MarkLength)>();
+        for (var order = 0; order < questions.Count; order++)
+        {
+            var question = questions[order]?.Question;
+            if (question == null) return null;
+            var mark = "\"" + question + "\"=\"";
+            var start = body.IndexOf(mark, StringComparison.Ordinal);
+            if (start < 0) continue;
+            if (body.IndexOf(mark, start + 1, StringComparison.Ordinal) >= 0) return null;
+            found.Add((order, start, mark.Length));
+        }
+        if (found.Count == 0) return null;
+
+        found.Sort((a, b) => a.Start.CompareTo(b.Start));
+        if (found[0].Start != 0) return null;
+
+        var answers = new Dictionary<int, string>();
+        for (var i = 0; i < found.Count; i++)
+        {
+            var begin = found[i].Start + found[i].MarkLength;
+            var limit = body.Length;
+            if (i + 1 < found.Count)
+            {
+                limit = found[i + 1].Start - 2;
+                if (limit < begin) return null;
+                if (!string.Equals(body.Substring(limit, 2), AnswerSeparator, StringComparison.Ordinal)) return null;
+            }
+            var end = -1;
+            for (var at = limit - 1; at >= begin; at--)
+            {
+                if (body[at] != '"') continue;
+                end = at;
+                break;
+            }
+            if (end < 0) return null;
+            answers[found[i].Order] = body.Substring(begin, end - begin);
+        }
+
+        var pairs = new List<QuestionAnswer>();
+        for (var order = 0; order < questions.Count; order++)
+            if (answers.TryGetValue(order, out var answer)) pairs.Add(new QuestionAnswer(questions[order].Question, answer));
+        return pairs;
+    }
+
+    /// <summary>
+    /// Takes an answer apart, the inverse of <see cref="JoinAnswer"/>. A single-choice question: the answer is the
+    /// label it equals (ordinal), or else typed text. A multiple-choice question: from the left, the longest label
+    /// that is the whole rest or is followed by <see cref="AnswerSeparator"/> is taken (a label already taken is
+    /// consumed but not listed again); what is left at the end, if anything, is the typed text. An empty answer has
+    /// no labels and no typed text.
+    /// </summary>
+    public static AnswerParts SplitAnswer(AskedQuestion question, string answer)
+    {
+        if (question == null) throw new ArgumentNullException(nameof(question));
+        if (answer == null) throw new ArgumentNullException(nameof(answer));
+        var labels = new List<string>();
+        if (answer.Length == 0) return new AnswerParts(labels, null);
+
+        if (!question.MultiSelect)
+        {
+            if (question.Options.Any(o => string.Equals(o.Label, answer, StringComparison.Ordinal)))
+                labels.Add(answer);
+            return new AnswerParts(labels, labels.Count == 0 ? answer : null);
+        }
+
+        var position = 0;
+        while (position < answer.Length)
+        {
+            string? best = null;
+            foreach (var option in question.Options)
+            {
+                var label = option.Label;
+                if (best != null && label.Length <= best.Length) continue;
+                if (string.CompareOrdinal(answer, position, label, 0, label.Length) != 0) continue;
+                var after = position + label.Length;
+                if (after == answer.Length || string.CompareOrdinal(answer, after, AnswerSeparator, 0, AnswerSeparator.Length) == 0)
+                    best = label;
+            }
+            if (best == null) return new AnswerParts(labels, answer.Substring(position));
+            if (!labels.Contains(best)) labels.Add(best);
+            position += best.Length;
+            if (position < answer.Length) position += AnswerSeparator.Length;
+        }
+        return new AnswerParts(labels, null);
     }
 
     /// <summary>

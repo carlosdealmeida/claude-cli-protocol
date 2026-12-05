@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Xunit;
@@ -134,6 +135,158 @@ namespace ClaudeCliProtocol.Tests
             var option = Assert.Single(question.Options);
             Assert.Null(option.Description);
             Assert.Null(option.Preview);
+        }
+
+        private static AskedQuestion Asked(string question, bool multiSelect = false, params string[] labels) =>
+            new AskedQuestion(question, "", multiSelect, labels.Select(l => new QuestionOption(l, null, null)).ToList());
+
+        private static readonly IReadOnlyList<AskedQuestion> Two = new[]
+        {
+            Asked("Which database should the demo use?", false, "PostgreSQL", "SQLite"),
+            Asked("Which checks should run on each commit?", true, "Lint", "Unit tests"),
+        };
+
+        [Fact]
+        public void A_result_answered_with_options_gives_its_pairs()
+        {
+            var result = AskUserQuestion.ReadResult(
+                "Your questions have been answered: \"Which database should the demo use?\"=\"PostgreSQL\", \"Which checks should run on each commit?\"=\"Lint, Unit tests\". You can now continue with these answers in mind.", Two);
+
+            Assert.Equal(QuestionOutcome.AnsweredWithOptions, result.Outcome);
+            Assert.Equal(new[]
+            {
+                new QuestionAnswer("Which database should the demo use?", "PostgreSQL"),
+                new QuestionAnswer("Which checks should run on each commit?", "Lint, Unit tests"),
+            }, result.Answers);
+        }
+
+        [Fact]
+        public void A_result_answered_in_words_gives_its_pairs()
+        {
+            var questions = new[] { Asked("What should the release be called?") };
+            var result = AskUserQuestion.ReadResult(
+                "The user answered: \"What should the release be called?\"=\"Call it Granite, after the rock.\". Read the answers carefully \u2014 they may request clarification, changes, or that you not proceed \u2014 and follow what they actually say.", questions);
+
+            Assert.Equal(QuestionOutcome.AnsweredInWords, result.Outcome);
+            Assert.Equal(new[] { new QuestionAnswer("What should the release be called?", "Call it Granite, after the rock.") }, result.Answers);
+        }
+
+        [Fact]
+        public void The_other_kinds_of_result()
+        {
+            var notAnswered = AskUserQuestion.ReadResult("  The user did not answer the questions.\n", Two);
+            Assert.Equal(QuestionOutcome.NotAnswered, notAnswered.Outcome);
+            Assert.Empty(notAnswered.Answers!);
+
+            var responded = AskUserQuestion.ReadResult("The user responded: go on", Two);
+            Assert.Equal(QuestionOutcome.Responded, responded.Outcome);
+            Assert.Null(responded.Answers);
+
+            foreach (var text in new string?[] { "something else", "", null })
+            {
+                var other = AskUserQuestion.ReadResult(text, Two);
+                Assert.Equal(QuestionOutcome.Other, other.Outcome);
+                Assert.Null(other.Answers);
+            }
+        }
+
+        [Fact]
+        public void A_question_with_quotes_is_still_read()
+        {
+            var result = AskUserQuestion.ReadResult("The user answered: \"Use \"a\" or \"b\"?\"=\"b\". Read it.", new[] { Asked("Use \"a\" or \"b\"?") });
+
+            Assert.Equal(QuestionOutcome.AnsweredInWords, result.Outcome);
+            Assert.Equal(new[] { new QuestionAnswer("Use \"a\" or \"b\"?", "b") }, result.Answers);
+        }
+
+        [Theory]
+        [InlineData("The user answered: \"Q?\"=\"has \"R?\"=\"inside\"\", \"R?\"=\"B\".")] // a mark of another question inside an answer
+        [InlineData("The user answered: stray \"Q?\"=\"A\".")]                               // text before the first mark
+        [InlineData("The user answered: nothing to see here")]                                // no mark
+        [InlineData("The user answered: \"Q?\"=\"A\", \"Q?\"=\"B\".")]                        // the same mark twice
+        [InlineData("The user answered: \"Q?\"=\"A\" \"R?\"=\"B\".")]                         // no ", " before the next mark
+        [InlineData("The user answered: \"R?\"=\"B\", \"Q?\"=\"A")]                            // no closing quote
+        public void What_cannot_be_deciphered_has_no_pairs(string text)
+        {
+            var result = AskUserQuestion.ReadResult(text, new[] { Asked("Q?"), Asked("R?") });
+            Assert.Equal(QuestionOutcome.AnsweredInWords, result.Outcome);
+            Assert.Null(result.Answers);
+        }
+
+        [Fact]
+        public void A_result_with_no_questions_has_no_pairs()
+        {
+            var text = "Your questions have been answered: \"Q?\"=\"A\".";
+            Assert.Null(AskUserQuestion.ReadResult(text, null).Answers);
+            Assert.Null(AskUserQuestion.ReadResult(text, new AskedQuestion[0]).Answers);
+            Assert.Equal(QuestionOutcome.AnsweredWithOptions, AskUserQuestion.ReadResult(text, null).Outcome);
+        }
+
+        [Fact]
+        public void Annotations_after_an_answer_are_dropped()
+        {
+            var result = AskUserQuestion.ReadResult(
+                "Your questions have been answered: \"Q?\"=\"A\" selected preview:\nX, \"R?\"=\"B\" user notes: hi. You can now continue.",
+                new[] { Asked("Q?"), Asked("R?") });
+
+            Assert.Equal(new[] { new QuestionAnswer("Q?", "A"), new QuestionAnswer("R?", "B") }, result.Answers);
+        }
+
+        [Fact]
+        public void A_question_left_out_has_no_pair()
+        {
+            var result = AskUserQuestion.ReadResult(
+                "Your questions have been answered: \"R?\"=\"B\", \"P?\"=\"C\".",
+                new[] { Asked("Q?"), Asked("R?"), Asked("P?") });
+
+            // the first mark found must be at the start; Q? is left out, the others come in the order of the questions
+            Assert.Equal(new[] { new QuestionAnswer("R?", "B"), new QuestionAnswer("P?", "C") }, result.Answers);
+        }
+
+        [Fact]
+        public void Overlapping_marks_have_no_pairs()
+        {
+            // the second mark starts inside the first one, so the limit of the first falls before its start
+            var result = AskUserQuestion.ReadResult("The user answered: \"a\"=\"z\"=\"x\"", new[] { Asked("a"), Asked("=\"z") });
+            Assert.Null(result.Answers);
+        }
+
+        [Theory]
+        [MemberData(nameof(Splits))]
+        public void An_answer_is_split_into_labels_and_typed_text(AskedQuestion question, string answer, string[] labels, string? typed)
+        {
+            var parts = AskUserQuestion.SplitAnswer(question, answer);
+            Assert.Equal(labels, parts.Labels);
+            Assert.Equal(typed, parts.Typed);
+        }
+
+        public static TheoryData<AskedQuestion, string, string[], string?> Splits => new TheoryData<AskedQuestion, string, string[], string?>
+        {
+            { Asked("Q", false, "Alpha", "Beta"), "Beta", new[] { "Beta" }, null },
+            { Asked("Q", false, "Alpha", "Beta"), "Something else", new string[0], "Something else" },
+            { Asked("Q", false, "Alpha", "Beta"), "", new string[0], null },
+            { Asked("Q", true, "Lint", "Unit tests"), "Lint, Unit tests", new[] { "Lint", "Unit tests" }, null },
+            { Asked("Q", true, "Lint", "Unit tests"), "Lint, my own", new[] { "Lint" }, "my own" },
+            { Asked("Q", true, "Red, green", "Blue"), "Red, green, Blue", new[] { "Red, green", "Blue" }, null },
+            { Asked("Q", true, "Unit", "Unit tests"), "Unit tests, Unit", new[] { "Unit tests", "Unit" }, null },
+            { Asked("Q", true, "Lint"), "Lint, Lint", new[] { "Lint" }, null },
+            { Asked("Q", true, "Lint"), "", new string[0], null },
+            { Asked("Q", true, "Lint"), "only mine, with a comma", new string[0], "only mine, with a comma" },
+        };
+
+        [Fact]
+        public void The_recorded_question_left_unanswered_reads_as_not_answered()
+        {
+            var events = FixtureFiles.TranscriptLines("plan-feedback").SelectMany(TranscriptParser.Parse).ToList();
+            var use = events.OfType<AssistantBlock>().Select(b => b.Block).OfType<ToolUseBlock>()
+                .Single(b => b.Name == AskUserQuestion.ToolName);
+            var result = events.OfType<UserBlock>().Select(b => b.Block).OfType<ToolResultBlock>()
+                .Single(b => b.ToolUseId == use.Id);
+
+            var read = AskUserQuestion.ReadResult(result.Text, AskUserQuestion.ReadQuestions(use.Input));
+
+            Assert.Equal(QuestionOutcome.NotAnswered, read.Outcome);
+            Assert.Empty(read.Answers!);
         }
     }
 }
