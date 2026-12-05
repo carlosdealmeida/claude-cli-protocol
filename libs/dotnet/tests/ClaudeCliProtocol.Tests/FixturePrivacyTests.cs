@@ -58,9 +58,9 @@ namespace ClaudeCliProtocol.Tests
         }
 
         [Fact]
-        public void There_are_two_recordings_for_each_of_the_25_scenarios()
+        public void There_are_two_recordings_for_each_of_the_28_scenarios()
         {
-            Assert.Equal(25, FixtureFiles.Scenarios.Length);
+            Assert.Equal(28, FixtureFiles.Scenarios.Length);
             foreach (var scenario in FixtureFiles.Scenarios)
             {
                 Assert.NotEmpty(FixtureFiles.StreamLines(scenario));
@@ -218,7 +218,7 @@ namespace ClaudeCliProtocol.Tests
                 new[]
                 {
                     "edit", "bash", "subagent", "error", "denied", "interrupted", "mode-and-model",
-                    "image", "commands", "effort", "plan", "plan-auto", "plan-feedback", "queued", "hook-blocked", "queued-compact", "error-long", "error-wrapped", "denied-long", "hook-ask", "seguranca", "bash-ansi", "advisor", "workflow", "stop-task",
+                    "image", "commands", "effort", "plan", "plan-auto", "plan-feedback", "queued", "hook-blocked", "queued-compact", "error-long", "error-wrapped", "denied-long", "hook-ask", "seguranca", "bash-ansi", "advisor", "workflow", "stop-task", "question-answered", "question-typed", "question-declined",
                 },
                 FixtureFiles.Scenarios);
             foreach (var scenario in FixtureFiles.Scenarios)

@@ -9,7 +9,7 @@ description: 真实 claude -p 会话的录制、每份录制的预期结果，�
 
 fixture 是真实 `claude -p` 会话的录制，保存在
 [`fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/fixtures) 中。**一致性以它们
-为准：** 任何语言的库，只要读取每份录制并产生旁边的预期结果，就算能说这个协议。.NET 库通过了全部 50 份；
+为准：** 任何语言的库，只要读取每份录制并产生旁边的预期结果，就算能说这个协议。.NET 库通过了全部 56 份；
 Delphi 库也将通过同样的这些。
 
 ## 文件
@@ -55,7 +55,7 @@ Delphi 库也将通过同样的这些。
 | `workflow` | 请求一个只有一个阶段、一个智能体的 workflow | 带 `local_workflow` 的 `system/background_tasks_changed`，以及 workflow 的 `system/task_*` 行 |
 | `stop-task` | 在后台运行 `sleep 60`，两秒后发送 `stop_task` | 带 `status: stopped` 的 `task_notification`、空的任务列表、`stop_task` 的回复 |
 
-共有 25 个已录制的场景。脚本中还有第 26 个 `subagent-permission`，从未录制过。二十份录制来自 Claude Code
+共有 28 个已录制的场景。脚本中还有第 29 个 `subagent-permission`，从未录制过。二十份录制来自 Claude Code
 2.1.331；`image` 的录制来自 2.1.286，因为在 2026-11-25 的重新录制中，模型没有打开图片就作答了，而之前的
 录制是唯一一份工具结果中带图片的录制。
 `bash-ansi`、`advisor`、`workflow` 和 `stop-task` 的录制来自 2.1.330：它们是在 Claude Visual Chat 中录制
@@ -94,7 +94,7 @@ Delphi 库也将通过同样的这些。
 
 ### 通过意味着什么
 
-50 份预期结果是由 .NET 库写出的。通过它们，证明一个库读取录制的方式与 .NET 库相同，并且行为的变化会显示
+56 份预期结果是由 .NET 库写出的。通过它们，证明一个库读取录制的方式与 .NET 库相同，并且行为的变化会显示
 为差异。仅凭这一点，并不能证明每个字段都是对的。有三个场景（`edit`、`denied` 和 `mode-and-model`）用一个
 读取原始录制的脚本从外部核对过。录制覆盖了读取器 37 种事件中的 28 种；另外九种见
 [事件](../eventos/#没有任何录制覆盖的事件)。

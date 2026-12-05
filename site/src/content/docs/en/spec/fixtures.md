@@ -6,7 +6,7 @@ description: The recordings of real claude -p sessions, the expected result of e
 The fixtures are recordings of real `claude -p` sessions, kept in
 [`fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/fixtures).
 **Conformance is theirs:** a library, in any language, speaks the protocol when it reads each
-recording and produces the expected result next to it. The .NET library passes all 50; the Delphi
+recording and produces the expected result next to it. The .NET library passes all 56; the Delphi
 one will pass the same ones.
 
 ## The files
@@ -53,7 +53,7 @@ each scenario, in `tools/cenarios.json`.
 | `workflow` | Asks for a workflow of one phase, with one agent | `system/background_tasks_changed` with `local_workflow`, the workflow's `system/task_*` lines |
 | `stop-task` | Runs `sleep 60` in the background and sends `stop_task` two seconds later | `task_notification` with `status: stopped`, the empty list of tasks, the reply to `stop_task` |
 
-There are 25 recorded scenarios. The script has a 26th, `subagent-permission`, which was never
+There are 28 recorded scenarios. The script has a 29th, `subagent-permission`, which was never
 recorded. Twenty recordings are from Claude Code 2.1.331; the `image` one is from 2.1.286, because
 in the re-recording of 2026-11-25 the model replied without opening the image, and the earlier
 recording is the only one with a tool result that carries an image.
@@ -97,7 +97,7 @@ Lines are separated by `\n`; a `\n` at the end is ignored, and a blank line does
 
 ### What passing proves
 
-The 50 expected results were written by the .NET library. Passing them proves that a library reads
+The 56 expected results were written by the .NET library. Passing them proves that a library reads
 the recordings as the .NET library reads them, and that a change of behaviour shows up as a
 difference. It does not prove, alone, that each field is right. Three scenarios (`edit`, `denied`
 and `mode-and-model`) were checked from outside, with a script that reads the raw recording. The

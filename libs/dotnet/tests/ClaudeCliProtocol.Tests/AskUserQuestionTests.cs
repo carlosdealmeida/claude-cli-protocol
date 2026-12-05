@@ -288,5 +288,84 @@ namespace ClaudeCliProtocol.Tests
             Assert.Equal(QuestionOutcome.NotAnswered, read.Outcome);
             Assert.Empty(read.Answers!);
         }
+
+        private static List<ClaudeEvent> Recorded(string source, string scenario)
+        {
+            if (source == "transcript")
+                return FixtureFiles.TranscriptLines(scenario).SelectMany(TranscriptParser.Parse).ToList();
+            var parser = new StreamJsonParser();
+            return FixtureFiles.StreamLines(scenario).SelectMany(l => parser.Parse(l)).ToList();
+        }
+
+        private static (ToolUseBlock Use, ToolResultBlock Result) AskAndResult(List<ClaudeEvent> events)
+        {
+            var use = events.OfType<AssistantBlock>().Select(b => b.Block).OfType<ToolUseBlock>()
+                .Single(b => b.Name == AskUserQuestion.ToolName);
+            var result = events.OfType<UserBlock>().Select(b => b.Block).OfType<ToolResultBlock>()
+                .Single(b => b.ToolUseId == use.Id);
+            return (use, result);
+        }
+
+        public static IEnumerable<object[]> Sources => new[] { new object[] { "stream" }, new object[] { "transcript" } };
+
+        [Theory]
+        [MemberData(nameof(Sources))]
+        public void The_recorded_answers_are_read_back(string source)
+        {
+            var (use, result) = AskAndResult(Recorded(source, "question-answered"));
+            var questions = AskUserQuestion.ReadQuestions(use.Input)!;
+            var read = AskUserQuestion.ReadResult(result.Text, questions);
+
+            Assert.Equal(QuestionOutcome.AnsweredWithOptions, read.Outcome);
+            Assert.Equal(new[]
+            {
+                new QuestionAnswer("Which database should the demo use?", "PostgreSQL"),
+                new QuestionAnswer("Which checks should run on each commit?", "Lint, Unit tests"),
+            }, read.Answers);
+            var parts = AskUserQuestion.SplitAnswer(questions[1], read.Answers![1].Answer);
+            Assert.Equal(new[] { "Lint", "Unit tests" }, parts.Labels);
+            Assert.Null(parts.Typed);
+
+            var (typedUse, typedResult) = AskAndResult(Recorded(source, "question-typed"));
+            var typed = AskUserQuestion.ReadResult(typedResult.Text, AskUserQuestion.ReadQuestions(typedUse.Input));
+            Assert.Equal(QuestionOutcome.AnsweredInWords, typed.Outcome);
+            Assert.Equal(new[] { new QuestionAnswer("What should the release be called?", "Call it Granite, after the rock.") }, typed.Answers);
+
+            var (_, declined) = AskAndResult(Recorded(source, "question-declined"));
+            Assert.True(declined.IsError);
+            Assert.Contains(AskUserQuestion.DeclineMessage, declined.Text);
+        }
+
+        /// <summary>The answers the recorder sends in a scenario of <c>tools/cenarios.json</c>, in the file's order.</summary>
+        private static List<QuestionAnswer> RecorderAnswers(string scenario)
+        {
+            var folder = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+            while (folder != null && !System.IO.File.Exists(System.IO.Path.Combine(folder.FullName, "tools", "cenarios.json")))
+                folder = folder.Parent;
+            Assert.NotNull(folder);
+            using var document = JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(folder!.FullName, "tools", "cenarios.json")));
+            var chosen = document.RootElement.EnumerateArray().Single(c => c.GetProperty("id").GetString() == scenario);
+            var responder = chosen.GetProperty("respostas")[0].GetProperty("responder");
+            return responder.EnumerateObject().Select(p => new QuestionAnswer(p.Name, p.Value.GetString()!)).ToList();
+        }
+
+        [Fact]
+        public void The_writer_matches_what_the_recorder_sent()
+        {
+            var requested = Recorded("stream", "question-answered").OfType<PermissionRequested>()
+                .Single(r => r.ToolName == AskUserQuestion.ToolName);
+            var answers = RecorderAnswers("question-answered");
+
+            var line = StdinWriter.Write(new AnswerPermission(requested.RequestId, PermissionDecision.Allow) { Answers = answers }, requested);
+
+            using var written = JsonDocument.Parse(line);
+            var updated = written.RootElement.GetProperty("response").GetProperty("response").GetProperty("updatedInput");
+            var inputNames = requested.Input.EnumerateObject().Select(p => p.Name).ToList();
+            Assert.Equal(inputNames.Concat(new[] { "answers" }), updated.EnumerateObject().Select(p => p.Name));
+            foreach (var name in inputNames)
+                Assert.Equal(JsonSerializer.Serialize(requested.Input.GetProperty(name)), JsonSerializer.Serialize(updated.GetProperty(name)));
+            Assert.Equal(answers.Select(a => a.Question), updated.GetProperty("answers").EnumerateObject().Select(p => p.Name));
+            Assert.Equal(answers.Select(a => a.Answer), updated.GetProperty("answers").EnumerateObject().Select(p => p.Value.GetString()));
+        }
     }
 }

@@ -6,7 +6,7 @@ description: Las grabaciones de sesiones reales de claude -p, el resultado esper
 Las fixtures son grabaciones de sesiones reales de `claude -p`, guardadas en
 [`fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/fixtures). **La
 conformidad es de ellas:** una biblioteca, en cualquier lenguaje, habla el protocolo cuando lee cada
-grabación y produce el resultado esperado que está a su lado. La biblioteca .NET pasa las 50; la de
+grabación y produce el resultado esperado que está a su lado. La biblioteca .NET pasa las 56; la de
 Delphi pasará las mismas.
 
 ## Los archivos
@@ -53,7 +53,7 @@ el guion de cada escenario, en `tools/cenarios.json`.
 | `workflow` | Pide un workflow de una fase, con un agente | `system/background_tasks_changed` con `local_workflow`, las líneas `system/task_*` del workflow |
 | `stop-task` | Ejecuta `sleep 60` en segundo plano y manda `stop_task` dos segundos después | `task_notification` con `status: stopped`, la lista de tareas vacía, la respuesta del `stop_task` |
 
-Son 25 escenarios grabados. El guion tiene un 26.º, `subagent-permission`, que nunca se grabó.
+Son 28 escenarios grabados. El guion tiene un 29.º, `subagent-permission`, que nunca se grabó.
 Veinte grabaciones son de Claude Code 2.1.331; la de `image` es de la 2.1.286, porque en la
 regrabación del 2026-11-25 el modelo respondió sin abrir la imagen, y la grabación anterior es la
 única con un resultado de herramienta que trae una imagen.
@@ -98,7 +98,7 @@ Las líneas se separan con `\n`; un `\n` al final se ignora, y una línea en bla
 
 ### Qué prueba pasar
 
-Los 50 resultados esperados los escribió la biblioteca .NET. Pasarlos prueba que una biblioteca lee
+Los 56 resultados esperados los escribió la biblioteca .NET. Pasarlos prueba que una biblioteca lee
 las grabaciones como las lee la biblioteca .NET, y que un cambio de comportamiento aparece como
 diferencia. No prueba, por sí solo, que cada campo esté bien. Tres escenarios (`edit`, `denied` y
 `mode-and-model`) se comprobaron desde fuera, con un script que lee la grabación cruda. Las
