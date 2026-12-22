@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ClaudeCliProtocol;
 using Xunit;
@@ -191,6 +192,25 @@ namespace ClaudeCliProtocol.Tests.Protocol
                 .First();
 
             Assert.Equal(expected, result.NonExecutionKind);
+        }
+
+        [Fact]
+        public void The_session_file_has_the_parts_on_the_line_of_a_single_result()
+        {
+            const string parts = "\"toolResultParts\":[{\"kind\":\"empty\",\"length\":1}],";
+            static List<ToolResultBlock> Read(string line) =>
+                TranscriptParser.Parse(line).OfType<UserBlock>().Select(u => u.Block).OfType<ToolResultBlock>().ToList();
+
+            var one = Read("{\"type\":\"user\"," + parts + "\"message\":{\"content\":[" +
+                           "{\"type\":\"tool_result\",\"tool_use_id\":\"t1\",\"content\":\"a\"}]}}");
+            Assert.Equal(new[] { new ResultPart("empty", 1) }, Assert.Single(one).Parts);
+
+            // with two results on the line, nothing says whose parts they are
+            var two = Read("{\"type\":\"user\"," + parts + "\"message\":{\"content\":[" +
+                           "{\"type\":\"tool_result\",\"tool_use_id\":\"t1\",\"content\":\"a\"}," +
+                           "{\"type\":\"tool_result\",\"tool_use_id\":\"t2\",\"content\":\"b\"}]}}");
+            Assert.Equal(2, two.Count);
+            Assert.All(two, r => Assert.Empty(r.Parts));
         }
 
         [Fact]

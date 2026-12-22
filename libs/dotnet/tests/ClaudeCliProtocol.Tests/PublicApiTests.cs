@@ -86,7 +86,7 @@ namespace ClaudeCliProtocol.Tests
         public void What_came_with_the_0_3_0_is_public()
         {
             foreach (var name in new[] { "AskUserQuestion", "AskedQuestion", "QuestionOption", "QuestionAnswer",
-                                         "QuestionOutcome", "QuestionResult", "AnswerParts" })
+                                         "QuestionOutcome", "QuestionResult", "AnswerParts", "ResultPart" })
                 Assert.Contains("ClaudeCliProtocol." + name, Names);
         }
 

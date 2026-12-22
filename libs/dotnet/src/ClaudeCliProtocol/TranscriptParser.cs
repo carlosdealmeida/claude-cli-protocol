@@ -229,6 +229,10 @@ namespace ClaudeCliProtocol
             var isSynthetic = JsonHelpers.Bool(root, "isSynthetic");
             var meta = JsonHelpers.Prop(root, "tool_result_meta"); // stream
             var denialKind = JsonHelpers.Str(root, "toolDenialKind"); // session file
+            // the session file's parts do not say whose they are: they count only on the line of a single result
+            var lineParts = blocks.OfType<ToolResultBlock>().Count() == 1
+                ? ReadParts(JsonHelpers.Prop(root, "toolResultParts"))
+                : Array.Empty<ResultPart>();
             var timestamp = JsonHelpers.Time(line, "timestamp");
             var events = new List<ClaudeEvent>(blocks.Count);
             for (var i = 0; i < blocks.Count; i++)
@@ -242,9 +246,13 @@ namespace ClaudeCliProtocol
                     events.Add(command);
                     continue;
                 }
-                if (b is ToolResultBlock toolResult
-                    && (NonExecutionKind(meta, toolResult.ToolUseId) ?? denialKind) is { } kind)
-                    b = toolResult with { NonExecutionKind = kind };
+                if (b is ToolResultBlock toolResult)
+                {
+                    var entry = MetaOf(meta, toolResult.ToolUseId);
+                    var parts = entry == null ? lineParts : ReadParts(JsonHelpers.Prop(entry.Value, "parts"));
+                    var kind = (entry == null ? null : JsonHelpers.Str(entry.Value, "non_execution_kind")) ?? denialKind;
+                    if (kind != null || parts.Count > 0) b = toolResult with { NonExecutionKind = kind, Parts = parts };
+                }
                 var user = new UserBlock(parent, b, result, isMeta, isCompact) { Timestamp = timestamp, IsSynthetic = isSynthetic, Origin = origin, Uuid = uuid, IsQueuedCommand = queued };
                 if (i == blocks.Count - 1 && context.Count > 0) user = user with { Context = context };
                 events.Add(i == carrier && images.Count > 0 ? user with { Images = images } : user);
@@ -491,16 +499,31 @@ namespace ClaudeCliProtocol
             return new UsageWindow(name, utilization.Value, resets == null ? (DateTimeOffset?)null : DateTimeOffset.FromUnixTimeSeconds(resets.Value));
         }
 
-        /// <summary>The <c>non_execution_kind</c> of the <c>tool_result_meta</c> entry for that tool call.</summary>
-        private static string? NonExecutionKind(JsonElement? meta, string toolUseId)
+        /// <summary>The <c>tool_result_meta</c> entry for that tool call.</summary>
+        private static JsonElement? MetaOf(JsonElement? meta, string toolUseId)
         {
             if (meta == null || meta.Value.ValueKind != JsonValueKind.Array) return null;
             foreach (var entry in meta.Value.EnumerateArray())
             {
-                if (JsonHelpers.Str(entry, "id") == toolUseId)
-                    return JsonHelpers.Str(entry, "non_execution_kind");
+                if (JsonHelpers.Str(entry, "id") == toolUseId) return entry;
             }
             return null;
+        }
+
+        /// <summary>The parts of a result's text: all of them, or none when one cannot be read (the lengths after it would be off).</summary>
+        private static IReadOnlyList<ResultPart> ReadParts(JsonElement? array)
+        {
+            if (array == null || array.Value.ValueKind != JsonValueKind.Array) return Array.Empty<ResultPart>();
+            var parts = new List<ResultPart>();
+            foreach (var item in array.Value.EnumerateArray())
+            {
+                if (JsonHelpers.Str(item, "kind") is not { } kind
+                    || JsonHelpers.Prop(item, "length") is not { ValueKind: JsonValueKind.Number } number
+                    || !number.TryGetInt32(out var length) || length < 0)
+                    return Array.Empty<ResultPart>();
+                parts.Add(new ResultPart(kind, length));
+            }
+            return parts;
         }
 
         public static IReadOnlyList<ClaudeEvent> ReadAssistant(JsonElement root, string? parent)

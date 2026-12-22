@@ -27,7 +27,22 @@ namespace ClaudeCliProtocol
 
         /// <summary>The images in the result's content (a screenshot, say) that came as base64; empty by default.</summary>
         public IReadOnlyList<ImageBlock> Images { get; init; } = Array.Empty<ImageBlock>();
+
+        /// <summary>
+        /// What <see cref="Text"/> is made of, piece by piece and in order: the stream's <c>tool_result_meta[].parts</c> or
+        /// the session file's <c>toolResultParts</c>. The claude sends them for some tools only: 2.1.353 does for
+        /// <c>AskUserQuestion</c>, 2.1.337 did not. Empty when none came, or when one of them could not be read.
+        /// </summary>
+        public IReadOnlyList<ResultPart> Parts { get; init; } = Array.Empty<ResultPart>();
     }
+
+    /// <summary>One piece of the text of a tool result (<see cref="ToolResultBlock.Parts"/>).</summary>
+    /// <param name="Kind">
+    /// What the piece is, as it came: <c>wording</c> (the claude's own words), <c>question</c>, <c>answer</c>,
+    /// <c>response</c>, <c>empty</c>, <c>other</c>, or a kind this library does not know.
+    /// </param>
+    /// <param name="Length">How many UTF-16 units of the text it takes, right after the piece before it.</param>
+    public sealed record ResultPart(string Kind, int Length);
 
     /// <summary>An image; <paramref name="Data"/> is base64 as it came, empty when the source is not base64.</summary>
     public sealed record ImageBlock(string MediaType, string Data) : ContentBlock;

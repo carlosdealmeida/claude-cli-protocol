@@ -460,6 +460,39 @@ namespace ClaudeCliProtocol.Tests.Protocol
         }
 
         [Fact]
+        public void The_parts_of_a_result_come_from_the_meta_of_its_call()
+        {
+            var results = new StreamJsonParser().Parse(
+                    "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[" +
+                    "{\"type\":\"tool_result\",\"tool_use_id\":\"t1\",\"content\":\"ab\"}," +
+                    "{\"type\":\"tool_result\",\"tool_use_id\":\"t2\",\"content\":\"abc\"}]}," +
+                    "\"tool_result_meta\":[{\"id\":\"t2\",\"parts\":[{\"kind\":\"wording\",\"length\":1},{\"kind\":\"new-kind\",\"length\":2}]}]}")
+                .OfType<UserBlock>().Select(u => u.Block).OfType<ToolResultBlock>().ToList();
+
+            Assert.Empty(results[0].Parts);
+            Assert.Equal(new[] { new ResultPart("wording", 1), new ResultPart("new-kind", 2) }, results[1].Parts);
+        }
+
+        [Theory]
+        [InlineData("[{\"kind\":\"answer\",\"length\":1},{\"kind\":5,\"length\":1}]")]
+        [InlineData("[{\"kind\":\"answer\",\"length\":-1}]")]
+        [InlineData("[{\"kind\":\"answer\",\"length\":1.5}]")]
+        [InlineData("[{\"kind\":\"answer\",\"length\":\"1\"}]")]
+        [InlineData("[{\"kind\":\"answer\",\"length\":3000000000}]")]
+        [InlineData("[7]")]
+        [InlineData("{\"kind\":\"answer\",\"length\":1}")]
+        [InlineData("null")]
+        public void Parts_with_one_item_that_cannot_be_read_are_none(string parts)
+        {
+            var result = new StreamJsonParser().Parse(
+                    "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t1\",\"content\":\"a\"}]}," +
+                    "\"tool_result_meta\":[{\"id\":\"t1\",\"parts\":" + parts + "}]}")
+                .OfType<UserBlock>().Select(u => u.Block).OfType<ToolResultBlock>().Single();
+
+            Assert.Empty(result.Parts);
+        }
+
+        [Fact]
         public void Control_response_and_status()
         {
             var parser = new StreamJsonParser();
