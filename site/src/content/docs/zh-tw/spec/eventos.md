@@ -87,7 +87,7 @@ description: 讀取器產生的事件一覽——每個事件來自哪一行、�
 | `text` | `text` |
 | `thinking` | `text` |
 | `tool_use` | `id`, `name`, `input` |
-| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images` |
+| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images`, `parts` |
 | `image` | `media_type`, `data` |
 | `advisor_use` | `id` |
 | `advisor_result` | `tool_use_id`, `outcome`, `text`, `error_code` |
@@ -202,10 +202,26 @@ description: 讀取器產生的事件一覽——每個事件來自哪一行、�
 沒有任何錄製包含第三種和第四種情況：它們的格式來自程式庫的程式碼和單元測試。
 
 **`"問題"="回答"` 配對。** 開頭之後，文字列出各個回答，以 `, ` 分隔，每個回答寫成 `"` + 問題的完整文字 + `"="` +
-回答 + `"`。程式庫透過標記 `"問題"="` 在文字中找到請求的每個問題，回答結束引號之後的內容（一則註記、結尾的句子）會被丟棄。
+回答 + `"`。程式庫透過標記 `"問題"="` 在文字中找到請求的每個問題，回答結束引號之後的內容（一則不帶引號的註記、結尾的句子）會被丟棄。
 回答依問題的順序給出，文字回答了哪個問題就給出哪一個。如果文字無法解讀（某個標記出現兩次、第一個標記之前有文字、
 沒有出現任何標記，或請求沒有問題），結果保持它的類型，但沒有回答。帶引號的問題，或含有 `", "` 的回答，只有在標記
 不重複時才能解讀；無法解讀的內容會原樣顯示。
+
+**結果的組成部分。** 使用者在回答旁邊寫的註記，在文字中位於回答的結束引號之後。如果註記裡有引號，單憑文字無法判斷回答
+在哪裡結束：依標記讀取會把註記算進回答。`claude` 2.1.353 會隨結果一起送出文字的組成（2.1.337 不送出）。在
+`question-noted` 情境中，第 36 行：
+
+<!-- fixture: question-noted.stream.ndjson:36 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user answered: \"Which database should the demo use?\"=\"PostgreSQL\" notes: call it \"demo\" for now, \"Which checks should run on each commit?\"=\"Lint\".…", "tool_use_id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q"}]}, "tool_result_meta": [{"id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q", "parts": [{"kind": "wording", "length": 19}, {"kind": "wording", "length": 1}, {"kind": "question", "length": 35}, {"kind": "wording", "length": 3}, {"kind": "answer", "length": 10}, {"kind": "wording", "length": 1}, {"kind": "other", "length": 30}, "…"]}]}
+```
+
+`parts` 依順序涵蓋整段文字。`length` 以 UTF-16 單元計數，`kind` 說明這一段是什麼：`wording`（`claude` 自己的話）、
+`question`、`answer`、`response`、`empty` 或 `other`（註記）。在工作階段檔案中，同樣的清單是該行的 `toolResultParts` 欄位。
+
+收到這些部分時，`ReadResult` 從中取出回答：每個 `question` 與下一個 `question` 之前的 `answer` 配對，其餘部分不計入。
+只有當各個 `length` 的總和等於文字長度，而且每個 `question` 都是請求中的問題、只出現一次、有一個 `answer` 時，這些部分才有效。
+無效或沒有收到時，依標記讀取。結果的類型一律由文字的開頭決定。
 
 **每個問題的回答**是宿主在 `answers` 中送出的文字：單選時是選項的標籤；多選時是依標記順序用 `, ` 連接的標籤；鍵入的
 文字原樣給出，不去掉空白，多選時放在標籤之後。只有空白的文字不算數。程式庫用 `SplitAnswer` 做反方向的拆分：給定問題和
@@ -242,7 +258,7 @@ for the user to tell you how to proceed.`，不帶 `interrupt`。`claude` 把它
 
 ## 沒有任何錄製涵蓋的事件
 
-這些事件來自 56 份錄製中都沒有的行。它們的結構以 .NET 程式庫的程式碼與單元測試為準，也就是這裡所寫的內容。
+這些事件來自 58 份錄製中都沒有的行。它們的結構以 .NET 程式庫的程式碼與單元測試為準，也就是這裡所寫的內容。
 當某份錄製包含它們時，會以它核對本表。
 
 | 事件 | 來源 | 欄位 |

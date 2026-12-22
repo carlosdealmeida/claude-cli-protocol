@@ -94,7 +94,7 @@ El campo `block` es un objeto con `kind` y los campos del bloque:
 | `text` | `text` |
 | `thinking` | `text` |
 | `tool_use` | `id`, `name`, `input` |
-| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images` |
+| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images`, `parts` |
 | `image` | `media_type`, `data` |
 | `advisor_use` | `id` |
 | `advisor_result` | `tool_use_id`, `outcome`, `text`, `error_code` |
@@ -232,12 +232,33 @@ de las pruebas unitarias.
 **Los pares `"pregunta"="respuesta"`.** Después del comienzo, el texto lista las respuestas separadas
 por `, `, cada una como `"` + el texto entero de la pregunta + `"="` + la respuesta + `"`. La
 biblioteca halla cada pregunta de la solicitud por la marca `"pregunta"="`, y lo que viene después
-de la comilla que cierra la respuesta (una anotación, la frase final) se descarta. Las respuestas
+de la comilla que cierra la respuesta (una anotación sin comillas, la frase final) se descarta. Las respuestas
 salen en el orden de las preguntas, una por cada pregunta que el texto responde. Si el texto no se
 puede descifrar (una marca aparece dos veces, hay texto antes de la primera marca, no aparece
 ninguna marca, o la solicitud no tiene preguntas), el resultado mantiene su tipo y queda sin
 respuestas. Una pregunta con comillas, o una respuesta con `", "`, solo se descifra mientras las
 marcas no se repitan; lo que no se puede descifrar aparece crudo.
+
+**Las partes del resultado.** Una nota que la persona escribe junto a la respuesta va en el texto
+después de la comilla que cierra la respuesta. Si la nota tiene comillas, el texto por sí solo no
+dice dónde acaba la respuesta: la lectura por las marcas mete la nota dentro de la respuesta.
+`claude` 2.1.353 manda, junto con el resultado, de qué está hecho el texto (2.1.337 no lo mandaba).
+En el escenario `question-noted`, línea 36:
+
+<!-- fixture: question-noted.stream.ndjson:36 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user answered: \"Which database should the demo use?\"=\"PostgreSQL\" notes: call it \"demo\" for now, \"Which checks should run on each commit?\"=\"Lint\".…", "tool_use_id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q"}]}, "tool_result_meta": [{"id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q", "parts": [{"kind": "wording", "length": 19}, {"kind": "wording", "length": 1}, {"kind": "question", "length": 35}, {"kind": "wording", "length": 3}, {"kind": "answer", "length": 10}, {"kind": "wording", "length": 1}, {"kind": "other", "length": 30}, "…"]}]}
+```
+
+`parts` cubre el texto entero, en orden. `length` cuenta unidades UTF-16, y `kind` dice qué es el
+trozo: `wording` (palabras de `claude`), `question`, `answer`, `response`, `empty` u `other` (la
+nota). En el archivo de la sesión, la misma lista es el campo `toolResultParts` de la línea.
+
+Cuando recibe las partes, `ReadResult` saca de ellas las respuestas: cada `question` forma par con el
+`answer` que viene antes de la siguiente `question`, y el resto queda fuera. Solo valen si la suma de
+los `length` es el tamaño del texto y si cada `question` es una pregunta de la solicitud, aparece una
+vez y tiene un `answer`. Cuando no valen, o no vinieron, la lectura es la de las marcas. El tipo del
+resultado sale siempre del comienzo del texto.
 
 **La respuesta de cada pregunta** es el texto que el host mandó en `answers`: en una elección única,
 la etiqueta de la opción; en una elección múltiple, las etiquetas unidas por `, ` en el orden en que
@@ -281,7 +302,7 @@ the file). STOP what you are doing and wait for the user to tell you how to proc
 
 ## Los que ninguna grabación ejercita
 
-Estos eventos salen de líneas que las 56 grabaciones no tienen. Su forma está en el código de la
+Estos eventos salen de líneas que las 58 grabaciones no tienen. Su forma está en el código de la
 biblioteca .NET y en las pruebas unitarias, y es la que está aquí. Cuando una grabación los traiga,
 esta tabla se comprueba contra ella.
 

@@ -95,6 +95,11 @@ Triados na varredura de 2026-11-24. O número de versão é a do Claude Code em 
     `init` e `result` por mensagem.
 20. 🔍 [#110943](https://github.com/anthropics/claude-code/issues/110943), [#107349](https://github.com/anthropics/claude-code/issues/107349), [#109393](https://github.com/anthropics/claude-code/issues/109393), [#110211](https://github.com/anthropics/claude-code/issues/110211), [#110540](https://github.com/anthropics/claude-code/issues/110540), [#111159](https://github.com/anthropics/claude-code/issues/111159), [#111811](https://github.com/anthropics/claude-code/issues/111811), [#107839](https://github.com/anthropics/claude-code/issues/107839):
     comportamentos do modo headless que não mudam o que a lib lê ou escreve.
+22. ⏸️ **Três sinais do resultado de uma pergunta que nenhuma gravação tem.** A extensão do VS Code
+    2.1.353 lê a pergunta respondida na conversa (`for_claude`), a pergunta pulada e o pedido que
+    estava aberto quando a sessão fechou (`interruptedByShutdown`). As duas primeiras não saíram em
+    nenhuma das gravações feitas em 2026-12-22 para provocá-las; a terceira saiu só no arquivo da
+    sessão. Gatilho: uma gravação com um deles.
 
 ### Descartados
 

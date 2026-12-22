@@ -93,7 +93,7 @@ O campo `block` é um objeto com `kind` e os campos do bloco:
 | `text` | `text` |
 | `thinking` | `text` |
 | `tool_use` | `id`, `name`, `input` |
-| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images` |
+| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images`, `parts` |
 | `image` | `media_type`, `data` |
 | `advisor_use` | `id` |
 | `advisor_result` | `tool_use_id`, `outcome`, `text`, `error_code` |
@@ -229,11 +229,31 @@ testes de unidade.
 **Os pares `"pergunta"="resposta"`.** Depois do começo, o texto lista as respostas separadas por
 `, `, cada uma como `"` + o texto inteiro da pergunta + `"="` + a resposta + `"`. A lib acha cada
 pergunta do pedido pela marca `"pergunta"="`, e o que vem depois da aspa que fecha a resposta (uma
-anotação, a frase final) é descartado. As respostas saem na ordem das perguntas, uma por pergunta
+anotação sem aspas, a frase final) é descartado. As respostas saem na ordem das perguntas, uma por pergunta
 que o texto responde. Se o texto não dá para decifrar (uma marca aparece duas vezes, há texto antes
 da primeira marca, nenhuma marca aparece, ou o pedido não tem perguntas), o resultado mantém o seu
 tipo e fica sem respostas. Uma pergunta com aspas, ou uma resposta com `", "`, só é decifrada
 enquanto as marcas não se repetem; o que não dá para decifrar aparece cru.
+
+**As partes do resultado.** Uma nota que a pessoa escreve ao lado da resposta vai no texto depois da
+aspa que fecha a resposta. Se a nota tem aspas, o texto sozinho não diz onde a resposta acaba: a
+leitura pelas marcas põe a nota dentro da resposta. O `claude` 2.1.353 manda, junto do resultado, de
+que o texto é feito (o 2.1.337 não mandava). No cenário `question-noted`, linha 36:
+
+<!-- fixture: question-noted.stream.ndjson:36 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user answered: \"Which database should the demo use?\"=\"PostgreSQL\" notes: call it \"demo\" for now, \"Which checks should run on each commit?\"=\"Lint\".…", "tool_use_id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q"}]}, "tool_result_meta": [{"id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q", "parts": [{"kind": "wording", "length": 19}, {"kind": "wording", "length": 1}, {"kind": "question", "length": 35}, {"kind": "wording", "length": 3}, {"kind": "answer", "length": 10}, {"kind": "wording", "length": 1}, {"kind": "other", "length": 30}, "…"]}]}
+```
+
+`parts` cobre o texto inteiro, na ordem. O `length` conta unidades UTF-16, e o `kind` diz o que é o
+pedaço: `wording` (palavras do `claude`), `question`, `answer`, `response`, `empty` ou `other` (a
+nota). No arquivo da sessão, a mesma lista é o campo `toolResultParts` da linha.
+
+Quando recebe as partes, o `ReadResult` tira delas as respostas: cada `question` faz par com o
+`answer` que vem antes da próxima `question`, e o resto fica de fora. Elas só valem se a soma dos
+`length` é o tamanho do texto e se cada `question` é uma pergunta do pedido, aparece uma vez e tem
+um `answer`. Quando não valem, ou não vieram, a leitura é a das marcas. O tipo do resultado sai
+sempre do começo do texto.
 
 **A resposta de cada pergunta** é o texto que o host mandou em `answers`: numa escolha única, o
 rótulo da opção; numa escolha múltipla, os rótulos juntados por `, ` na ordem em que foram
@@ -276,7 +296,7 @@ file). STOP what you are doing and wait for the user to tell you how to proceed.
 
 ## Os que nenhuma gravação exercita
 
-Estes eventos saem de linhas que as 56 gravações não têm. A forma deles está no código da lib
+Estes eventos saem de linhas que as 58 gravações não têm. A forma deles está no código da lib
 .NET e nos testes de unidade, e é o que está aqui. Quando uma gravação os trouxer, esta tabela é
 conferida contra ela.
 

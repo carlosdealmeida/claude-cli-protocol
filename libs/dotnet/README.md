@@ -7,8 +7,8 @@ for .NET: typed events, commands, a session and swappable transports. No UI and 
 
 ## Status
 
-**Version 0.3.0 is the fourth release.** The library reads and writes the protocol, starts the
-`claude -p` of the machine (`ProcessTransport`) and passes the 56 recordings of the repository, on
+**Version 0.4.0 is the fifth release.** The library reads and writes the protocol, starts the
+`claude -p` of the machine (`ProcessTransport`) and passes the 58 recordings of the repository, on
 both targets. The transport is tested against a make-believe `claude`; against a real one (2.1.331,
 on Windows) it has run once, with one short message, in a test that runs only when asked. Follow the
 [roadmap](https://github.com/carlosdealmeida/claude-cli-protocol/blob/master/README.en.md#roadmap).
@@ -145,9 +145,18 @@ await foreach (var e in session.ReadEventsAsync())
 questions. Only an `Allow` carries answers; to decline, send a `Deny` with
 `AskUserQuestion.DeclineMessage`. An answer that does not fit the request (a question it did not
 ask, an answer twice, an empty one, more than `MaxAnswersLength` characters) throws an
-`ArgumentException` and the request stays pending. `AskUserQuestion.ReadResult` reads the text of
-the claude's result, and `SplitAnswer` takes an answer apart again into its labels and its typed
-text.
+`ArgumentException` and the request stays pending. `SplitAnswer` takes an answer apart again
+into its labels and its typed text.
+
+`AskUserQuestion.ReadResult` reads the text of the claude's result. Give it the parts of the result
+too: a newer claude (seen in 2.1.353, not in 2.1.337) says which piece of the text is the answer and
+which is a note the person wrote beside it. With no parts, or with parts that do not fit the text, it
+reads the text alone, and a note that has quotes ends up in the answer.
+
+```csharp
+// block is the ToolResultBlock of the call, questions are the ones its request asked
+var result = AskUserQuestion.ReadResult(block.Text, questions, block.Parts);
+```
 
 ## The permission answer rule
 

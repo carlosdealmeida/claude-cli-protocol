@@ -537,3 +537,23 @@ elas e ler o resultado. A versão é a 0.3.0.
     2.1.337: a resposta com opções volta como `Your questions have been answered: …`, a digitada
     como `The user answered: …`, e a recusa como um `tool_result` de erro com o texto de
     `AskUserQuestion.DeclineMessage`.
+
+## Decidido em 2026-12-22 (respostas por partes)
+
+O `claude` 2.1.353 manda, junto do resultado de algumas ferramentas, de que o texto é feito: uma
+lista de `{kind, length}` em `tool_result_meta[].parts`, e em `toolResultParts` no arquivo da sessão.
+A lib passa a ler a lista e a usá-la nas respostas do `AskUserQuestion`. A versão é a 0.4.0.
+
+46. **A lista vem inteira ou não vem.** Uma parte que não dá para ler (sem `kind`, com um `length` que
+    não é um inteiro de zero para cima) torna a lista vazia. As partes só servem juntas: sem uma
+    delas, todas as que vêm depois apontam para o lugar errado. No arquivo da sessão, a lista só é
+    lida quando a linha tem um único `tool_result`, porque ela não diz de qual é.
+47. **O tipo do resultado continua saindo do texto.** As partes dizem onde está a resposta, não se a
+    pergunta foi respondida com opções, com palavras ou recusada. O `ReadResult` com as partes só
+    troca a leitura das respostas; quando as partes não batem com o texto ou com as perguntas, vale a
+    leitura pelas marcas. A sobrecarga de dois parâmetros fica como está.
+48. **Uma nota não derruba a leitura.** A extensão do VS Code desiste das partes quando há uma nota e
+    mostra o texto cru. A lib devolve a resposta e deixa a nota de fora, como já fazia com uma nota
+    sem aspas. Quem quiser a nota a tira do texto pelas partes (`other`).
+49. **O que não foi visto numa gravação ficou de fora:** a resposta dada na conversa, a pergunta pulada
+    e o pedido que a sessão fechou aberto (item 22 do [ROADMAP](../ROADMAP.md)).

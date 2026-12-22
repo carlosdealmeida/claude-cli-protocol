@@ -1,9 +1,9 @@
 # As gravações que a especificação cita
 
-Quinze gravações de `fixtures/`. Doze foram copiadas em 2026-11-29, como estavam na versão 0.2.0 da
+Dezesseis gravações de `fixtures/`. Doze foram copiadas em 2026-11-29, como estavam na versão 0.2.0 da
 lib (a tag `v0.2.0`); as três de `AskUserQuestion` (`question-answered`, `question-typed` e
 `question-declined`, gravadas com o Claude Code 2.1.337) foram copiadas em 2026-12-04, como saíram
-do gravador. As páginas da especificação, em `site/src/content/docs/spec/`, tiram delas os exemplos
+do gravador; a `question-noted`, gravada com o 2.1.353, em 2026-12-22. As páginas da especificação, em `site/src/content/docs/spec/`, tiram delas os exemplos
 e os números de linha que o texto cita ("o pedido da linha 20 é cancelado na linha 21").
 
 Elas ficam aqui, sem mudar, porque a regravação semanal troca ids, contagens de tokens, o texto que

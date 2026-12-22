@@ -6,7 +6,7 @@ description: Las grabaciones de sesiones reales de claude -p, el resultado esper
 Las fixtures son grabaciones de sesiones reales de `claude -p`, guardadas en
 [`fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/fixtures). **La
 conformidad es de ellas:** una biblioteca, en cualquier lenguaje, habla el protocolo cuando lee cada
-grabación y produce el resultado esperado que está a su lado. La biblioteca .NET pasa las 56; la de
+grabación y produce el resultado esperado que está a su lado. La biblioteca .NET pasa las 58; la de
 Delphi pasará las mismas.
 
 ## Los archivos
@@ -55,14 +55,15 @@ el guion de cada escenario, en `tools/cenarios.json`.
 | `question-answered` | Pide al modelo dos preguntas con `AskUserQuestion` (una de elección única, con vistas previas, y una de elección múltiple) y responde a las dos | La solicitud con las preguntas, el `tool_result` `Your questions have been answered: …` |
 | `question-typed` | Pide una pregunta y responde con un texto escrito | El `tool_result` `The user answered: …` |
 | `question-declined` | Pide una pregunta y deniega | Un `tool_result` de error con el mensaje de rechazo |
+| `question-noted` | Pide dos preguntas y responde a las dos, con una nota junto a la primera respuesta | La nota en el texto del `tool_result`, y `parts` en `tool_result_meta` |
 
-Son 28 escenarios grabados. El guion tiene un 29.º, `subagent-permission`, que nunca se grabó.
+Son 29 escenarios grabados. El guion tiene un 30.º, `subagent-permission`, que nunca se grabó.
 Veinte grabaciones son de Claude Code 2.1.331; la de `image` es de la 2.1.286, porque en la
 regrabación del 2026-11-25 el modelo respondió sin abrir la imagen, y la grabación anterior es la
 única con un resultado de herramienta que trae una imagen.
 Las de `bash-ansi`, `advisor`, `workflow` y `stop-task` son de la 2.1.330: se grabaron en Claude Visual
-Chat y vinieron de allí. Las tres de `question-*` son de la 2.1.337: se grabaron en este
-repositorio.
+Chat y vinieron de allí. Las de `question-*` se grabaron en este
+repositorio: `question-noted` con la 2.1.353, y las otras tres con la 2.1.337.
 
 ## El resultado esperado
 
@@ -102,7 +103,7 @@ Las líneas se separan con `\n`; un `\n` al final se ignora, y una línea en bla
 
 ### Qué prueba pasar
 
-Los 56 resultados esperados los escribió la biblioteca .NET. Pasarlos prueba que una biblioteca lee
+Los 58 resultados esperados los escribió la biblioteca .NET. Pasarlos prueba que una biblioteca lee
 las grabaciones como las lee la biblioteca .NET, y que un cambio de comportamiento aparece como
 diferencia. No prueba, por sí solo, que cada campo esté bien. Tres escenarios (`edit`, `denied` y
 `mode-and-model`) se comprobaron desde fuera, con un script que lee la grabación cruda. Las
@@ -123,7 +124,8 @@ Una grabación es una sesión real, y ninguna entra con datos personales de quie
 - deja en la línea `system/init` solo los campos conocidos, y quita las herramientas `mcp__`;
 - deja en las respuestas del `initialize`, del `get_settings` y del `get_context_usage` solo los
   campos conocidos, y quita la cuenta;
-- quita las líneas `rate_limit_event`, que son de la cuenta de quien grabó, y el
+- quita las líneas `rate_limit_event`, que son de la cuenta de quien grabó, las `system/ui_panes`, que
+  tienen el nombre de sus plugins, y el
   `credential_expires_at` del `result`.
 
 La prueba de privacidad (`FixturePrivacyTests`) busca en cada archivo una carpeta de otro usuario, una carpeta de proyecto con nombre de hash,

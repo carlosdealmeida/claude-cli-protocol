@@ -6,22 +6,22 @@ esperado.
 
 ## Estado
 
-A pasta tem 56 gravações: 28 cenários, dois arquivos cada. Vinte e um cenários foram gravados pelo
+A pasta tem 58 gravações: 29 cenários, dois arquivos cada. Vinte e um cenários foram gravados pelo
 `tools/gravar.py` do [Claude Visual Chat](https://github.com/carlosdealmeida/claude-visual-chat) e
 copiados de lá, byte a byte, do commit `16809aa`, em 2026-11-22. Quatro (`bash-ansi`, `advisor`,
 `workflow` e `stop-task`) vieram do mesmo repositório em 2026-11-27, do commit `c67e42b`, gravados
 com o Claude Code 2.1.330. Três (`question-answered`, `question-typed` e `question-declined`, da
-ferramenta `AskUserQuestion`) foram gravados aqui em 2026-12-04, com o Claude Code 2.1.337. Cada
-gravação tem ao lado o seu resultado esperado (`.expected.json`), 56 arquivos gerados pela lib .NET.
+ferramenta `AskUserQuestion`) foram gravados aqui em 2026-12-04, com o Claude Code 2.1.337, e o
+`question-noted`, da mesma ferramenta, em 2026-12-22, com o 2.1.353. Cada gravação tem ao lado o
+seu resultado esperado (`.expected.json`), 58 arquivos gerados pela lib .NET.
 
 Os cenários: `edit`, `bash`, `subagent`, `error`, `denied`, `interrupted`, `mode-and-model`,
 `image`, `commands`, `effort`, `plan`, `plan-auto`, `plan-feedback`, `queued`, `hook-blocked`,
 `queued-compact`, `error-long`, `error-wrapped`, `denied-long`, `hook-ask`, `seguranca`,
-`bash-ansi`, `advisor`, `workflow`, `stop-task`, `question-answered`, `question-typed` e
-`question-declined`.
+`bash-ansi`, `advisor`, `workflow`, `stop-task`, `question-answered`, `question-typed`,
+`question-declined` e `question-noted`.
 
-Os três últimos foram gravados em 2026-12-04, com o Claude Code 2.1.337, e respondem a um pedido
-de `AskUserQuestion`:
+Os quatro últimos respondem a um pedido de `AskUserQuestion`:
 
 - `question-answered`: duas perguntas (uma de escolha única, com prévias, e uma de escolha
   múltipla), respondidas com `{"responder": {...}}`. O resultado começa por
@@ -32,6 +32,9 @@ de `AskUserQuestion`:
   `tool_result` de erro com este texto exato: `The user doesn't want to proceed with this tool
   use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to
   the file). STOP what you are doing and wait for the user to tell you how to proceed.`
+- `question-noted`: duas perguntas respondidas, com uma nota ao lado da primeira resposta, e a nota
+  tem aspas. É a única gravação em que `tool_result_meta` traz `parts` (e o arquivo da sessão,
+  `toolResultParts`): de que o texto do resultado é feito, pedaço por pedaço.
 
 Em 2026-11-27 a gravação `subagent` foi higienizada de novo (`--re-higienizar`): ela tinha a pasta
 de projeto que o Claude Code 2.1.330 passou a criar sob `Temp\claude` com 16 dígitos hexadecimais
@@ -66,7 +69,7 @@ de uma linguagem só.
 Um evento por linha do arquivo, para uma mudança aparecer como uma linha no diff.
 
 **Os nomes são os dos arquivos.** Os nomes de evento e de campo deste formato são os que aparecem
-nos 56 arquivos esperados, e são eles a referência, não os nomes do stream. Alguns diferem do que
+nos 58 arquivos esperados, e são eles a referência, não os nomes do stream. Alguns diferem do que
 o `claude` escreve: `working_directory` é o `cwd` da linha `system/init`, e `claude_version` é o
 `claude_code_version`. Uma lib em outra linguagem copia os nomes daqui.
 
@@ -107,7 +110,7 @@ eventos que nenhuma gravação exercita (lista abaixo) numa seção à parte. O 
 
 ### De onde vêm e o que provam
 
-Os 56 arquivos foram escritos pela própria lib .NET. Por isso, passar neles prova duas coisas e
+Os 58 arquivos foram escritos pela própria lib .NET. Por isso, passar neles prova duas coisas e
 só essas: que as duas builds da lib (`net6.0` e `netstandard2.0`) dão o mesmo resultado, e que uma
 mudança de comportamento aparece como diferença. Não prova, sozinho, que cada campo está certo.
 Três cenários (`edit`, `denied` e `mode-and-model`) foram conferidos por fora, com um script que
@@ -163,7 +166,7 @@ de `demo`, e a linha `system/init` fica só com os campos conhecidos. **Gravar u
 Depois de gravar, escreva de novo o resultado esperado (o comando com `CCP_UPDATE_EXPECTED=1`,
 acima), leia o diff das gravações e dos esperados e rode os testes.
 
-O roteiro tem 29 cenários, e 28 têm gravação. O `subagent-permission` está no roteiro e nunca foi
+O roteiro tem 30 cenários, e 29 têm gravação. O `subagent-permission` está no roteiro e nunca foi
 gravado.
 
 Um cenário também pode definir, no roteiro:
@@ -176,6 +179,13 @@ Um cenário também pode definir, no roteiro:
 - o passo `{"parar_tarefa_apos_s": N}`: espera até 60 s pela primeira tarefa listada em
   `system/background_tasks_changed`, deixa-a rodar N segundos e a para com o pedido `stop_task`
   (id `stop-<passo>`).
+
+Numa resposta a perguntas, `{"responder": {...}, "notas": {"<pergunta>": "<nota>"}}` põe uma nota ao
+lado da resposta, como o CLI manda (`annotations`). A espera `pergunta_com_nota` pede a nota no texto
+do resultado e as partes dele.
+
+O gravador tira a linha `system/ui_panes`, que traz o nome dos plugins de quem gravou, e o teste de
+privacidade a proíbe.
 
 A espera `resultado_imagem:<ferramenta>` pede um resultado dessa ferramenta que traga uma imagem (é a
 do cenário `image`).

@@ -6,7 +6,7 @@ description: The recordings of real claude -p sessions, the expected result of e
 The fixtures are recordings of real `claude -p` sessions, kept in
 [`fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/fixtures).
 **Conformance is theirs:** a library, in any language, speaks the protocol when it reads each
-recording and produces the expected result next to it. The .NET library passes all 56; the Delphi
+recording and produces the expected result next to it. The .NET library passes all 58; the Delphi
 one will pass the same ones.
 
 ## The files
@@ -55,14 +55,15 @@ each scenario, in `tools/cenarios.json`.
 | `question-answered` | Asks the model two questions through `AskUserQuestion` (one single choice, with previews, and one multiple choice) and answers both | The request with the questions, the `tool_result` `Your questions have been answered: …` |
 | `question-typed` | Asks one question and answers with typed text | The `tool_result` `The user answered: …` |
 | `question-declined` | Asks one question and denies | An error `tool_result` with the message of the refusal |
+| `question-noted` | Asks two questions and answers both, with a note beside the first answer | The note in the text of the `tool_result`, and `parts` in `tool_result_meta` |
 
-There are 28 recorded scenarios. The script has a 29th, `subagent-permission`, which was never
+There are 29 recorded scenarios. The script has a 30th, `subagent-permission`, which was never
 recorded. Twenty recordings are from Claude Code 2.1.331; the `image` one is from 2.1.286, because
 in the re-recording of 2026-11-25 the model replied without opening the image, and the earlier
 recording is the only one with a tool result that carries an image.
 The ones of `bash-ansi`, `advisor`, `workflow` and `stop-task` are from 2.1.330: they were recorded in
-Claude Visual Chat and came from there. The three `question-*` ones are from 2.1.337: they were recorded in this
-repository.
+Claude Visual Chat and came from there. The `question-*` ones were recorded in this
+repository: `question-noted` with 2.1.353, and the other three with 2.1.337.
 
 ## The expected result
 
@@ -101,7 +102,7 @@ Lines are separated by `\n`; a `\n` at the end is ignored, and a blank line does
 
 ### What passing proves
 
-The 56 expected results were written by the .NET library. Passing them proves that a library reads
+The 58 expected results were written by the .NET library. Passing them proves that a library reads
 the recordings as the .NET library reads them, and that a change of behaviour shows up as a
 difference. It does not prove, alone, that each field is right. Three scenarios (`edit`, `denied`
 and `mode-and-model`) were checked from outside, with a script that reads the raw recording. The
@@ -122,7 +123,8 @@ recorder (`tools/gravar.py`):
 - keeps in the `system/init` line only the known fields, and drops the `mcp__` tools;
 - keeps in the answers to `initialize`, `get_settings` and `get_context_usage` only the known
   fields, and drops the account;
-- drops the `rate_limit_event` lines, which belong to the account of whoever recorded, and the
+- drops the `rate_limit_event` lines, which belong to the account of whoever recorded, the
+  `system/ui_panes` lines, which name their plugins, and the
   `credential_expires_at` of the `result`.
 
 The privacy test (`FixturePrivacyTests`) looks in each file for a folder of another user, a project folder named by a hash, anything

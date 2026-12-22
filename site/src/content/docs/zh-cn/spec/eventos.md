@@ -87,7 +87,7 @@ description: 读取器产生的事件一览——每个事件来自哪一行、�
 | `text` | `text` |
 | `thinking` | `text` |
 | `tool_use` | `id`, `name`, `input` |
-| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images` |
+| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images`, `parts` |
 | `image` | `media_type`, `data` |
 | `advisor_use` | `id` |
 | `advisor_result` | `tool_use_id`, `outcome`, `text`, `error_code` |
@@ -202,10 +202,26 @@ description: 读取器产生的事件一览——每个事件来自哪一行、�
 没有任何录制包含第三种和第四种情况：它们的格式来自库的代码和单元测试。
 
 **`"问题"="回答"` 配对。** 开头之后，文本列出各个回答，以 `, ` 分隔，每个回答写成 `"` + 问题的完整文本 + `"="` +
-回答 + `"`。库通过标记 `"问题"="` 在文本中找到请求的每个问题，回答结束引号之后的内容（一条注释、结尾的句子）会被丢弃。
+回答 + `"`。库通过标记 `"问题"="` 在文本中找到请求的每个问题，回答结束引号之后的内容（一条不带引号的注释、结尾的句子）会被丢弃。
 回答按问题的顺序给出，文本回答了哪个问题就给出哪一个。如果文本无法解读（某个标记出现两次、第一个标记之前有文本、
 没有出现任何标记，或请求没有问题），结果保持它的类型，但没有回答。带引号的问题，或含有 `", "` 的回答，只有在标记
 不重复时才能解读；无法解读的内容会原样显示。
+
+**结果的组成部分。** 用户在回答旁边写的注释，在文本中位于回答的结束引号之后。如果注释里有引号，仅凭文本无法判断回答
+在哪里结束：按标记读取会把注释算进回答。`claude` 2.1.353 会随结果一起发送文本的组成（2.1.337 不发送）。在
+`question-noted` 场景中，第 36 行：
+
+<!-- fixture: question-noted.stream.ndjson:36 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user answered: \"Which database should the demo use?\"=\"PostgreSQL\" notes: call it \"demo\" for now, \"Which checks should run on each commit?\"=\"Lint\".…", "tool_use_id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q"}]}, "tool_result_meta": [{"id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q", "parts": [{"kind": "wording", "length": 19}, {"kind": "wording", "length": 1}, {"kind": "question", "length": 35}, {"kind": "wording", "length": 3}, {"kind": "answer", "length": 10}, {"kind": "wording", "length": 1}, {"kind": "other", "length": 30}, "…"]}]}
+```
+
+`parts` 按顺序覆盖整个文本。`length` 以 UTF-16 单元计数，`kind` 说明这一段是什么：`wording`（`claude` 自己的话）、
+`question`、`answer`、`response`、`empty` 或 `other`（注释）。在会话文件中，同样的列表是该行的 `toolResultParts` 字段。
+
+收到这些部分时，`ReadResult` 从中取出回答：每个 `question` 与下一个 `question` 之前的 `answer` 配对，其余部分不计入。
+只有当各个 `length` 之和等于文本长度，并且每个 `question` 都是请求中的问题、只出现一次、有一个 `answer` 时，这些部分才有效。
+无效或没有收到时，按标记读取。结果的类型始终由文本的开头决定。
 
 **每个问题的回答**是宿主在 `answers` 中发送的文本：单选时是选项的标签；多选时是按标记顺序用 `, ` 连接的标签；键入的
 文本原样给出，不去掉空白，多选时放在标签之后。只有空白的文本不算数。库用 `SplitAnswer` 做反方向的拆分：给定问题和
@@ -242,7 +258,7 @@ for the user to tell you how to proceed.`，不带 `interrupt`。`claude` 把它
 
 ## 没有任何录制覆盖的事件
 
-这些事件来自 56 份录制中都没有的行。它们的结构以 .NET 库的代码和单元测试为准，即这里写的内容。当某份
+这些事件来自 58 份录制中都没有的行。它们的结构以 .NET 库的代码和单元测试为准，即这里写的内容。当某份
 录制包含它们时，会据此核对本表。
 
 | 事件 | 来源 | 字段 |

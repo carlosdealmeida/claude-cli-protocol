@@ -9,7 +9,7 @@ description: 真实 claude -p 会话的录制、每份录制的预期结果，�
 
 fixture 是真实 `claude -p` 会话的录制，保存在
 [`fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/fixtures) 中。**一致性以它们
-为准：** 任何语言的库，只要读取每份录制并产生旁边的预期结果，就算能说这个协议。.NET 库通过了全部 56 份；
+为准：** 任何语言的库，只要读取每份录制并产生旁边的预期结果，就算能说这个协议。.NET 库通过了全部 58 份；
 Delphi 库也将通过同样的这些。
 
 ## 文件
@@ -57,12 +57,14 @@ Delphi 库也将通过同样的这些。
 | `question-answered` | 通过 `AskUserQuestion` 要求模型提两个问题（一个单选，带预览；一个多选），并回答这两个问题 | 带问题的请求、`tool_result` `Your questions have been answered: …` |
 | `question-typed` | 要求提一个问题，并用键入的文本回答 | `tool_result` `The user answered: …` |
 | `question-declined` | 要求提一个问题，并拒绝 | 带拒绝消息的错误 `tool_result` |
+| `question-noted` | 要求提两个问题，并回答这两个问题，在第一个回答旁边附一条注释 | `tool_result` 文本中的注释，以及 `tool_result_meta` 中的 `parts` |
 
-共有 28 个已录制的场景。脚本中还有第 29 个 `subagent-permission`，从未录制过。二十份录制来自 Claude Code
+共有 29 个已录制的场景。脚本中还有第 30 个 `subagent-permission`，从未录制过。二十份录制来自 Claude Code
 2.1.331；`image` 的录制来自 2.1.286，因为在 2026-11-25 的重新录制中，模型没有打开图片就作答了，而之前的
 录制是唯一一份工具结果中带图片的录制。
 `bash-ansi`、`advisor`、`workflow` 和 `stop-task` 的录制来自 2.1.330：它们是在 Claude Visual Chat 中录制
-并从那里带过来的。三份 `question-*` 的录制来自 2.1.337：它们是在本仓库中录制的。
+并从那里带过来的。`question-*` 的录制是在本仓库中完成的：`question-noted` 来自 2.1.353，
+另外三份来自 2.1.337。
 
 ## 预期结果
 
@@ -97,7 +99,7 @@ Delphi 库也将通过同样的这些。
 
 ### 通过意味着什么
 
-56 份预期结果是由 .NET 库写出的。通过它们，证明一个库读取录制的方式与 .NET 库相同，并且行为的变化会显示
+58 份预期结果是由 .NET 库写出的。通过它们，证明一个库读取录制的方式与 .NET 库相同，并且行为的变化会显示
 为差异。仅凭这一点，并不能证明每个字段都是对的。有三个场景（`edit`、`denied` 和 `mode-and-model`）用一个
 读取原始录制的脚本从外部核对过。录制覆盖了读取器 37 种事件中的 28 种；另外九种见
 [事件](../eventos/#没有任何录制覆盖的事件)。
@@ -113,7 +115,7 @@ Delphi 库也将通过同样的这些。
 - 把所有 `encrypted_content`（例如 advisor 结论中的）替换为 `redacted`；
 - 在 `system/init` 行中只保留已知字段，并去掉 `mcp__` 工具；
 - 在 `initialize`、`get_settings` 和 `get_context_usage` 的回复中只保留已知字段，并去掉账户；
-- 去掉 `rate_limit_event` 行（它们属于录制者的账户）以及 `result` 中的 `credential_expires_at`。
+- 去掉 `rate_limit_event` 行（它们属于录制者的账户）、`system/ui_panes` 行（它们带有录制者的插件名称）以及 `result` 中的 `credential_expires_at`。
 
 隐私测试（`FixturePrivacyTests`）会在每个文件中查找其他用户的文件夹、以哈希命名的项目文件夹、看起来像凭据的内容和电子邮件地址，并
 说明在哪一行、哪个字段找到，但不显示值。两者都不理解对话的文本：录制者在提交之前要自己读一遍录制。

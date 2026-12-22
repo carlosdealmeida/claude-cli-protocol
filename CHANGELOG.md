@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+### Added
+- **The parts of a tool result.** `ToolResultBlock.Parts` says what the text of the result is made of, as `ResultPart`s: a `Kind` (`question`, `answer`, `wording`, `other`…) and a `Length` in UTF-16 units. A newer claude sends them for some tools (seen in 2.1.353, not in 2.1.337), in `tool_result_meta` on stdout and in `toolResultParts` in the session file. The list is empty when they did not come, or when one of them cannot be read.
+- **`AskUserQuestion.ReadResult(text, questions, parts)`,** which takes the answers from the parts. A note that a person wrote beside an answer, with quotes in it, ended up in the answer: the text alone does not say where the answer ends. When the parts do not fit the text or the questions, it reads the text alone, as before. The overload with two parameters stays and does not change.
+- **One recorded scenario,** `question-noted`, recorded with Claude Code 2.1.353: 58 recordings in `fixtures/`, 29 scenarios. The recorder writes a note beside an answer (`"notas"`, next to `"responder"`) and has one new expectation, `pergunta_com_nota`.
+- The specification describes the parts, in the five languages: where they come (page Protocol) and how the answers are read from them (page Events).
+
+### Changed
+- **The expected results have one more field:** `parts` in every `tool_result` block, empty in all the recordings but `question-noted`.
+- The recorder drops the `system/ui_panes` line, which names the plugins of whoever recorded. The privacy tests look for it.
+
 ## [0.3.0] - 2026-12-05
 
 ### Added

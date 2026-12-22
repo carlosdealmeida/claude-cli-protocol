@@ -48,26 +48,26 @@ The optional ones (`--resume`, `--model`, `--effort`) and the check of each valu
 
 ## The kinds of line
 
-Count in the 28 stdout recordings (`fixtures/*.stream.ndjson`):
+Count in the 29 stdout recordings (`fixtures/*.stream.ndjson`):
 
 | `type` | Subtype | In the recordings | What it is |
 |---|---|---:|---|
-| `system` | `init` | 36 | The start of a turn: session, model, folder, mode, version |
-| `system` | `status` | 80 | What `claude` is doing (`requesting`, `compacting`, `null`) and the mode |
+| `system` | `init` | 37 | The start of a turn: session, model, folder, mode, version |
+| `system` | `status` | 82 | What `claude` is doing (`requesting`, `compacting`, `null`) and the mode |
 | `system` | `thinking_tokens` | 30 | How many tokens `claude` has thought so far in the block that is arriving |
 | `system` | `task_started`, `task_progress`, `task_updated`, `task_notification` | 15 | A background task: a sub-agent, a command or a workflow |
 | `system` | `compact_boundary` | 2 | The conversation was compacted |
 | `system` | `informational` | 1 | A notice from `claude` about its own work (a hook that blocked the prompt, for instance) |
 | `system` | `background_tasks_changed` | 6 | The whole list of background tasks, at each change |
-| `stream_event` | `message_start` | 67 | A reply started to arrive |
-| `stream_event` | `content_block_start`, `content_block_delta`, `content_block_stop` | 1,198 | The blocks of the reply, piece by piece |
-| `stream_event` | `message_delta`, `message_stop` | 134 | The end of the reply. The library does not read them |
-| `assistant` | | 102 | A whole block of the reply |
-| `user` | | 51 | What goes back to the model: a tool result, a text from `claude` |
-| `control_request` | `can_use_tool` | 23 | A permission request |
+| `stream_event` | `message_start` | 69 | A reply started to arrive |
+| `stream_event` | `content_block_start`, `content_block_delta`, `content_block_stop` | 1,237 | The blocks of the reply, piece by piece |
+| `stream_event` | `message_delta`, `message_stop` | 138 | The end of the reply. The library does not read them |
+| `assistant` | | 104 | A whole block of the reply |
+| `user` | | 52 | What goes back to the model: a tool result, a text from `claude` |
+| `control_request` | `can_use_tool` | 24 | A permission request |
 | `control_cancel_request` | | 1 | `claude` gave up on a permission request |
-| `control_response` | `success` | 44 | The answer to a control request from the host |
-| `result` | `success`, `error_during_execution` | 36 | The end of a turn |
+| `control_response` | `success` | 45 | The answer to a control request from the host |
+| `result` | `success`, `error_during_execution` | 37 | The end of a turn |
 
 There are lines the library reads that no recording has. In `system`: `api_retry`,
 `hook_started`, `hook_response`, `commands_changed`, `bridge_state`, `local_command`,
@@ -78,7 +78,7 @@ recorded.
 
 ## The start of the turn: `system/init`
 
-A `system/init` line opens each turn, not each process. In the 28 recordings, the `system/init`
+A `system/init` line opens each turn, not each process. In the 29 recordings, the `system/init`
 and the `result` lines alternate, one to one.
 
 <!-- fixture: edit.stream.ndjson:2 -->
@@ -171,6 +171,9 @@ structured result of the tool in `tool_use_result`:
   the texts with `\n` and keeps the images apart.
 - `is_error: true` marks an error result. `tool_result_meta[].non_execution_kind` says why the tool
   did not run, when it did not: `permission-rule` (denied) or `user-rejected` (interrupted).
+- `tool_result_meta[].parts` says what the text of the result is made of, piece by piece. `claude`
+  sends it for some tools; the library uses it for the questions of `AskUserQuestion`, in
+  [Events](../eventos/).
 - `claude` also writes, in `user` lines, texts of its own: the markup of a slash command
   (`<local-command-stdout>`), the summary after a compaction, `[Request interrupted by user for tool
   use]`. The message the host sends does not come back on stdout as a `user` line (it would only
@@ -222,8 +225,8 @@ Background tasks (`system/task_*`) can end after the `result` of the turn that o
 Claude Code also writes each session to disk, in a `.jsonl` (the "session file"). It is not stdout:
 it is another format, with other lines, and it is for reading a conversation that already happened.
 
-- **The kinds:** `user`, `assistant`, `system` and `attachment`. In the 28 recordings
-  (`fixtures/*.transcript.jsonl`) there are `user` (90), `assistant` (100), `system` with
+- **The kinds:** `user`, `assistant`, `system` and `attachment`. In the 29 recordings
+  (`fixtures/*.transcript.jsonl`) there are `user` (92), `assistant` (102), `system` with
   `compact_boundary` (2) and `informational` (1), and one `attachment` of `queued_command` (1).
 - **The names change.** The structured result of the tool is `toolUseResult`, not
   `tool_use_result`; the session id is `sessionId`; the compaction metadata may come as

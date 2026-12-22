@@ -10,7 +10,7 @@ description: 真實 claude -p 工作階段的錄製、每份錄製的預期結�
 fixture 是真實 `claude -p` 工作階段的錄製，保存在
 [`fixtures/`](https://github.com/carlosdealmeida/claude-cli-protocol/tree/master/fixtures) 中。**一致性以它們
 為準：** 任何語言的程式庫，只要讀取每份錄製並產生旁邊的預期結果，就算能使用這個通訊協定。.NET 程式庫通過
-了全部 56 份；Delphi 程式庫也將通過同樣的這些。
+了全部 58 份；Delphi 程式庫也將通過同樣的這些。
 
 ## 檔案
 
@@ -57,12 +57,14 @@ fixture 是真實 `claude -p` 工作階段的錄製，保存在
 | `question-answered` | 透過 `AskUserQuestion` 要求模型提兩個問題（一個單選，帶預覽；一個多選），並回答這兩個問題 | 帶問題的請求、`tool_result` `Your questions have been answered: …` |
 | `question-typed` | 要求提一個問題，並以鍵入的文字回答 | `tool_result` `The user answered: …` |
 | `question-declined` | 要求提一個問題，並拒絕 | 帶拒絕訊息的錯誤 `tool_result` |
+| `question-noted` | 要求提兩個問題，並回答這兩個問題，在第一個回答旁邊附一則註記 | `tool_result` 文字中的註記，以及 `tool_result_meta` 中的 `parts` |
 
-共有 28 個已錄製的情境。腳本中還有第 29 個 `subagent-permission`，從未錄製過。二十份錄製來自 Claude Code
+共有 29 個已錄製的情境。腳本中還有第 30 個 `subagent-permission`，從未錄製過。二十份錄製來自 Claude Code
 2.1.331；`image` 的錄製來自 2.1.286，因為在 2026-11-25 的重新錄製中，模型沒有開啟圖片就作答了，而先前的
 錄製是唯一一份工具結果中帶有圖片的錄製。
 `bash-ansi`、`advisor`、`workflow` 與 `stop-task` 的錄製來自 2.1.330：它們是在 Claude Visual Chat 中錄製
-並從那裡帶過來的。三份 `question-*` 的錄製來自 2.1.337：它們是在本儲存庫中錄製的。
+並從那裡帶過來的。`question-*` 的錄製是在本儲存庫中完成的：`question-noted` 來自 2.1.353，
+另外三份來自 2.1.337。
 
 ## 預期結果
 
@@ -97,7 +99,7 @@ fixture 是真實 `claude -p` 工作階段的錄製，保存在
 
 ### 通過代表什麼
 
-56 份預期結果是由 .NET 程式庫寫出的。通過它們，證明一個程式庫讀取錄製的方式與 .NET 程式庫相同，而且行為的
+58 份預期結果是由 .NET 程式庫寫出的。通過它們，證明一個程式庫讀取錄製的方式與 .NET 程式庫相同，而且行為的
 變化會以差異呈現。光憑這一點，並不能證明每個欄位都是對的。有三個情境（`edit`、`denied` 與 `mode-and-model`）
 以一個讀取原始錄製的腳本從外部核對過。錄製涵蓋了讀取器 37 種事件中的 28 種；另外九種見
 [事件](../eventos/#沒有任何錄製涵蓋的事件)。
@@ -113,7 +115,7 @@ fixture 是真實 `claude -p` 工作階段的錄製，保存在
 - 把所有 `encrypted_content`（例如 advisor 結論中的）換成 `redacted`；
 - 在 `system/init` 行中只保留已知的欄位，並移除 `mcp__` 工具；
 - 在 `initialize`、`get_settings` 與 `get_context_usage` 的回覆中只保留已知的欄位，並移除帳戶；
-- 移除 `rate_limit_event` 行（它們屬於錄製者的帳戶）以及 `result` 中的 `credential_expires_at`。
+- 移除 `rate_limit_event` 行（它們屬於錄製者的帳戶）、`system/ui_panes` 行（它們帶有錄製者的外掛名稱）以及 `result` 中的 `credential_expires_at`。
 
 隱私測試（`FixturePrivacyTests`）會在每個檔案中尋找其他使用者的資料夾、以雜湊命名的專案資料夾、看起來像憑證的內容與電子郵件地址，並
 說明在哪一行、哪個欄位找到，但不顯示值。兩者都不理解對話的文字：錄製者在送出前要自己讀過錄製。

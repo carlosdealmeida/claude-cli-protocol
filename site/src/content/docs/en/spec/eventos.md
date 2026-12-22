@@ -94,7 +94,7 @@ The `block` field is an object with `kind` and the fields of the block:
 | `text` | `text` |
 | `thinking` | `text` |
 | `tool_use` | `id`, `name`, `input` |
-| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images` |
+| `tool_result` | `tool_use_id`, `text`, `is_error`, `non_execution_kind`, `images`, `parts` |
 | `image` | `media_type`, `data` |
 | `advisor_use` | `id` |
 | `advisor_result` | `tool_use_id`, `outcome`, `text`, `error_code` |
@@ -232,11 +232,31 @@ from the unit tests.
 **The `"question"="answer"` pairs.** After the start, the text lists the answers separated by `, `,
 each as `"` + the whole text of the question + `"="` + the answer + `"`. The library finds each
 question of the request by the mark `"question"="`, and what comes after the quote that closes the
-answer (a note, the closing sentence) is dropped. The answers come out in the order of the
+answer (a note with no quotes, the closing sentence) is dropped. The answers come out in the order of the
 questions, one for each question the text answers. If the text cannot be deciphered (a mark appears
 twice, there is text before the first mark, no mark appears, or the request has no questions), the
 result keeps its kind and has no answers. A question with quotes, or an answer with `", "`, is
 deciphered only while the marks do not repeat; what cannot be deciphered shows up raw.
+
+**The parts of the result.** A note the person writes beside an answer goes in the text after the
+quote that closes the answer. If the note has quotes, the text alone does not say where the answer
+ends: reading by the marks puts the note inside the answer. `claude` 2.1.353 sends, with the result,
+what the text is made of (2.1.337 did not). In the `question-noted` scenario, line 36:
+
+<!-- fixture: question-noted.stream.ndjson:36 -->
+```json
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "The user answered: \"Which database should the demo use?\"=\"PostgreSQL\" notes: call it \"demo\" for now, \"Which checks should run on each commit?\"=\"Lint\".…", "tool_use_id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q"}]}, "tool_result_meta": [{"id": "toolu_01RP1LBtzAVvrH2Qgrirnq6Q", "parts": [{"kind": "wording", "length": 19}, {"kind": "wording", "length": 1}, {"kind": "question", "length": 35}, {"kind": "wording", "length": 3}, {"kind": "answer", "length": 10}, {"kind": "wording", "length": 1}, {"kind": "other", "length": 30}, "…"]}]}
+```
+
+`parts` covers the whole text, in order. `length` counts UTF-16 units, and `kind` says what the piece
+is: `wording` (the words of `claude`), `question`, `answer`, `response`, `empty` or `other` (the
+note). In the session file, the same list is the `toolResultParts` field of the line.
+
+When it gets the parts, `ReadResult` takes the answers from them: each `question` is paired with the
+`answer` that comes before the next `question`, and the rest is left out. They count only if the
+lengths add up to the length of the text and if each `question` is one of the request, appears once
+and has one `answer`. When they do not count, or did not come, the reading is the one by the marks.
+The kind of the result always comes from the start of the text.
 
 **The answer to each question** is the text the host sent in `answers`: for a single choice, the
 label of the option; for a multiple choice, the labels joined by `, ` in the order they were marked;
@@ -279,7 +299,7 @@ the file). STOP what you are doing and wait for the user to tell you how to proc
 
 ## The ones no recording exercises
 
-These events come from lines the 56 recordings do not have. Their shape is in the code of the .NET
+These events come from lines the 58 recordings do not have. Their shape is in the code of the .NET
 library and in the unit tests, and it is what is here. When a recording brings them, this table is
 checked against it.
 
