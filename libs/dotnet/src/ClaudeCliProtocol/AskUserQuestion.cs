@@ -37,7 +37,7 @@ public enum QuestionOutcome
     Other,
 }
 
-/// <summary>What <see cref="AskUserQuestion.ReadResult"/> read.</summary>
+/// <summary>What <see cref="AskUserQuestion.ReadResult(string?, IReadOnlyList{AskedQuestion}?, IReadOnlyList{ResultPart}?)"/> read.</summary>
 /// <param name="Outcome">The kind of result.</param>
 /// <param name="Answers">
 /// The answers, one per question the text answers, in the order of the questions: empty for
@@ -137,8 +137,23 @@ public static class AskUserQuestion
     /// call: each one is found by <c>"question"="</c>, and what follows its closing quote (annotations, the closing
     /// sentence) is dropped. A text that cannot be deciphered (a mark twice, text before the first mark, no mark, a
     /// null or empty list of questions) keeps its kind and has no answers.
+    /// <para>
+    /// An annotation that has quotes of its own cannot be told from the answer here, and ends up in it. A host that has
+    /// the result's parts passes them to <see cref="ReadResult(string?, IReadOnlyList{AskedQuestion}?, IReadOnlyList{ResultPart}?)"/>.
+    /// </para>
     /// </summary>
-    public static QuestionResult ReadResult(string? text, IReadOnlyList<AskedQuestion>? questions)
+    public static QuestionResult ReadResult(string? text, IReadOnlyList<AskedQuestion>? questions) =>
+        ReadResult(text, questions, null);
+
+    /// <summary>
+    /// Reads the text of the claude's result as <see cref="ReadResult(string?, IReadOnlyList{AskedQuestion}?)"/> does, and
+    /// takes the answers from the <paramref name="parts"/> of the result (<see cref="ToolResultBlock.Parts"/>) when they
+    /// fit: each <c>question</c> piece is paired with the <c>answer</c> piece before the next question, and any other piece
+    /// (the claude's words, a note, a preview) is left out. They fit when their lengths add up to the whole text, and every
+    /// question piece is one of the <paramref name="questions"/>, comes once and has one answer. When they do not fit, or
+    /// there are none, the answers are deciphered from the text. The kind of result always comes from the text.
+    /// </summary>
+    public static QuestionResult ReadResult(string? text, IReadOnlyList<AskedQuestion>? questions, IReadOnlyList<ResultPart>? parts)
     {
         if (string.IsNullOrEmpty(text)) return new QuestionResult(QuestionOutcome.Other, null);
         if (string.Equals(text!.Trim(), NotAnsweredText, StringComparison.Ordinal))
@@ -147,11 +162,50 @@ public static class AskUserQuestion
             return new QuestionResult(QuestionOutcome.Responded, null);
         if (text.StartsWith(AnsweredWithOptionsPrefix, StringComparison.Ordinal))
             return new QuestionResult(QuestionOutcome.AnsweredWithOptions,
-                Decipher(text.Substring(AnsweredWithOptionsPrefix.Length), questions));
+                ByParts(text, questions, parts) ?? Decipher(text.Substring(AnsweredWithOptionsPrefix.Length), questions));
         if (text.StartsWith(AnsweredInWordsPrefix, StringComparison.Ordinal))
             return new QuestionResult(QuestionOutcome.AnsweredInWords,
-                Decipher(text.Substring(AnsweredInWordsPrefix.Length), questions));
+                ByParts(text, questions, parts) ?? Decipher(text.Substring(AnsweredInWordsPrefix.Length), questions));
         return new QuestionResult(QuestionOutcome.Other, null);
+    }
+
+    /// <summary>The answers as the parts mark them, in the order of the questions; null when the parts do not fit the text or the questions.</summary>
+    private static IReadOnlyList<QuestionAnswer>? ByParts(string text, IReadOnlyList<AskedQuestion>? questions, IReadOnlyList<ResultPart>? parts)
+    {
+        if (questions == null || questions.Count == 0 || parts == null || parts.Count == 0) return null;
+        long total = 0;
+        foreach (var part in parts)
+        {
+            if (part == null || part.Length < 0) return null;
+            total += part.Length;
+        }
+        if (total != text.Length) return null;
+
+        var answers = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? open = null; // the question whose answer has not come yet
+        var position = 0;
+        foreach (var part in parts)
+        {
+            var piece = text.Substring(position, part.Length);
+            position += part.Length;
+            if (part.Kind == "question")
+            {
+                if (open != null || answers.ContainsKey(piece)) return null;
+                open = piece;
+            }
+            else if (part.Kind == "answer")
+            {
+                if (open == null) return null;
+                answers.Add(open, piece);
+                open = null;
+            }
+        }
+        if (open != null || answers.Count == 0) return null;
+
+        var pairs = new List<QuestionAnswer>();
+        foreach (var question in questions)
+            if (question?.Question is { } asked && answers.TryGetValue(asked, out var answer)) pairs.Add(new QuestionAnswer(asked, answer));
+        return pairs.Count == answers.Count ? pairs : null; // else a piece names a question that is not in the list
     }
 
     private static IReadOnlyList<QuestionAnswer>? Decipher(string body, IReadOnlyList<AskedQuestion>? questions)

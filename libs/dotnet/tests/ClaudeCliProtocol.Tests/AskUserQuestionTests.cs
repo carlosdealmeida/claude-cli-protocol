@@ -289,6 +289,103 @@ namespace ClaudeCliProtocol.Tests
             Assert.Empty(read.Answers!);
         }
 
+        /// <summary>A result written piece by piece, with the parts that describe it.</summary>
+        private static (string Text, IReadOnlyList<ResultPart> Parts) Written(params (string Kind, string Text)[] pieces) =>
+            (string.Concat(pieces.Select(p => p.Text)), pieces.Select(p => new ResultPart(p.Kind, p.Text.Length)).ToList());
+
+        /// <summary>Two answers, the first with a note: the quotes of the note are what the text alone cannot tell from the answer's.</summary>
+        private static (string Text, IReadOnlyList<ResultPart> Parts) Noted(string first = "A") => Written(
+            ("wording", "The user answered: "),
+            ("wording", "\""), ("question", "Q?"), ("wording", "\"=\""), ("answer", first), ("wording", "\""),
+            ("other", " notes: call it \"demo\" now"), ("wording", ", "),
+            ("wording", "\""), ("question", "R?"), ("wording", "\"=\""), ("answer", "B"), ("wording", "\""),
+            ("wording", ". Read the answers carefully."));
+
+        private static readonly AskedQuestion[] QandR = { Asked("Q?"), Asked("R?") };
+
+        [Fact]
+        public void A_note_with_quotes_stays_out_of_the_answer_when_the_parts_are_there()
+        {
+            var (text, parts) = Noted();
+
+            var result = AskUserQuestion.ReadResult(text, QandR, parts);
+
+            Assert.Equal(QuestionOutcome.AnsweredInWords, result.Outcome);
+            Assert.Equal(new[] { new QuestionAnswer("Q?", "A"), new QuestionAnswer("R?", "B") }, result.Answers);
+        }
+
+        [Theory]
+        [InlineData("a\u00e7\u00e3o \ud83d\ude80")]  // the lengths count UTF-16 units
+        [InlineData("A\", \"R?\"=\"C")]              // an answer that looks like the next pair: the text is not searched
+        public void An_answer_is_cut_by_the_lengths_alone(string first)
+        {
+            var (text, parts) = Noted(first);
+
+            Assert.Equal(first, AskUserQuestion.ReadResult(text, QandR, parts).Answers![0].Answer);
+        }
+
+        [Fact]
+        public void The_answers_read_by_the_parts_come_in_the_order_of_the_questions()
+        {
+            var (text, parts) = Noted();
+
+            var result = AskUserQuestion.ReadResult(text, new[] { Asked("R?"), Asked("P?"), Asked("Q?") }, parts);
+
+            Assert.Equal(new[] { new QuestionAnswer("R?", "B"), new QuestionAnswer("Q?", "A") }, result.Answers);
+        }
+
+        public static IEnumerable<object?[]> PartsThatDoNotFit()
+        {
+            var length = PlainText.Length;
+            yield return new object?[] { null };
+            yield return new object?[] { new ResultPart[0] };
+            yield return new object?[] { new[] { new ResultPart("wording", length) } };                                     // no pair
+            yield return new object?[] { new[] { new ResultPart("wording", 5) } };                                          // too short
+            yield return new object?[] { new[] { new ResultPart("wording", length), new ResultPart("other", 1) } };         // too long
+            yield return new object?[] { new[] { new ResultPart("wording", length), new ResultPart("answer", int.MaxValue), // an int would
+                                                 new ResultPart("answer", int.MaxValue), new ResultPart("answer", 2) } };   // wrap to the length
+            yield return new object?[] { new[] { new ResultPart("wording", length + 1), new ResultPart("wording", -1) } };  // a negative length
+            yield return new object?[] { new[] { new ResultPart("question", 3), new ResultPart("answer", length - 3) } };   // not a question asked
+            yield return new object?[] { new[] { new ResultPart("answer", length) } };                                      // an answer to nothing
+        }
+
+        private const string PlainText = "The user answered: \"Q?\"=\"A\", \"R?\"=\"B\". Read it.";
+
+        [Theory]
+        [MemberData(nameof(PartsThatDoNotFit))]
+        public void Parts_that_do_not_fit_leave_the_reading_to_the_text(ResultPart[]? parts)
+        {
+            var result = AskUserQuestion.ReadResult(PlainText, QandR, parts);
+
+            Assert.Equal(new[] { new QuestionAnswer("Q?", "A"), new QuestionAnswer("R?", "B") }, result.Answers);
+        }
+
+        [Theory]
+        [InlineData("question", "Q?", "answer", "B")]      // the same question twice
+        [InlineData("question", "R?", "wording", "B")]     // a question with no answer
+        [InlineData("wording", "R?", "answer", "B")]       // two answers to one question
+        public void Parts_with_a_repeated_or_unpaired_piece_are_not_used(string kind1, string text1, string kind2, string text2)
+        {
+            var (text, parts) = Written(
+                ("wording", "The user answered: \""), ("question", "Q?"), ("wording", "\"=\""), ("answer", "A"), ("wording", "\", \""),
+                (kind1, text1), ("wording", "\"=\""), (kind2, text2), ("wording", "\". Read it."));
+
+            Assert.Equal(AskUserQuestion.ReadResult(text, QandR).Answers, AskUserQuestion.ReadResult(text, QandR, parts).Answers);
+        }
+
+        [Fact]
+        public void The_kind_of_result_still_comes_from_the_text()
+        {
+            var (text, parts) = Written(("wording", "The user responded: "), ("response", "go on"));
+            var responded = AskUserQuestion.ReadResult(text, QandR, parts);
+            Assert.Equal(QuestionOutcome.Responded, responded.Outcome);
+            Assert.Null(responded.Answers);
+
+            var (noted, notedParts) = Noted();
+            Assert.Null(AskUserQuestion.ReadResult(noted, null, notedParts).Answers);
+            Assert.Null(AskUserQuestion.ReadResult(noted, new AskedQuestion[0], notedParts).Answers);
+        }
+
         private static List<ClaudeEvent> Recorded(string source, string scenario)
         {
             if (source == "transcript")
