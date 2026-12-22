@@ -171,6 +171,8 @@ structured result of the tool in `tool_use_result`:
   the texts with `\n` and keeps the images apart.
 - `is_error: true` marks an error result. `tool_result_meta[].non_execution_kind` says why the tool
   did not run, when it did not: `permission-rule` (denied) or `user-rejected` (interrupted).
+  2.1.353 also sends `user-rejected` for a tool interrupted while it ran, and only the text of the
+  result says so.
 - `tool_result_meta[].parts` says what the text of the result is made of, piece by piece. `claude`
   sends it for some tools; the library uses it for the questions of `AskUserQuestion`, in
   [Events](../eventos/).
@@ -229,7 +231,7 @@ it is another format, with other lines, and it is for reading a conversation tha
   (`fixtures/*.transcript.jsonl`) there are `user` (92), `assistant` (102), `system` with
   `compact_boundary` (2) and `informational` (1), and one `attachment` of `queued_command` (1).
 - **The names change.** The structured result of the tool is `toolUseResult`, not
-  `tool_use_result`; the session id is `sessionId`; the compaction metadata may come as
+  `tool_use_result`; the parts of the result are `toolResultParts`; the session id is `sessionId`; the compaction metadata may come as
   `compactMetadata`, with `preTokens` and `postTokens`.
 - **It has no pieces.** No `stream_event`, no `control_request` and no `result`: only whole blocks.
 - **The user message is there**, as a `user` line with the text, which does not happen on stdout. A

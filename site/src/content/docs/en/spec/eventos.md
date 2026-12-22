@@ -250,7 +250,10 @@ what the text is made of (2.1.337 did not). In the `question-noted` scenario, li
 
 `parts` covers the whole text, in order. `length` counts UTF-16 units, and `kind` says what the piece
 is: `wording` (the words of `claude`), `question`, `answer`, `response`, `empty` or `other` (the
-note). In the session file, the same list is the `toolResultParts` field of the line.
+note). In the session file, the same list is the `toolResultParts` field of the line, and it counts
+only on a line with a single `tool_result`, because it does not say which one it belongs to. If one of
+the parts cannot be read (no `kind`, or a `length` that is not a whole number from zero up), the whole
+list is empty.
 
 When it gets the parts, `ReadResult` takes the answers from them: each `question` is paired with the
 `answer` that comes before the next `question`, and the rest is left out. They count only if the

@@ -517,7 +517,7 @@ namespace ClaudeCliProtocol
             var parts = new List<ResultPart>();
             foreach (var item in array.Value.EnumerateArray())
             {
-                if (JsonHelpers.Str(item, "kind") is not { } kind
+                if (item.ValueKind != JsonValueKind.Object || AskUserQuestion.Text(item, "kind") is not { } kind
                     || JsonHelpers.Prop(item, "length") is not { ValueKind: JsonValueKind.Number } number
                     || !number.TryGetInt32(out var length) || length < 0)
                     return Array.Empty<ResultPart>();

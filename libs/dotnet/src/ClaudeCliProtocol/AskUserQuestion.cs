@@ -149,7 +149,7 @@ public static class AskUserQuestion
     /// Reads the text of the claude's result as <see cref="ReadResult(string?, IReadOnlyList{AskedQuestion}?)"/> does, and
     /// takes the answers from the <paramref name="parts"/> of the result (<see cref="ToolResultBlock.Parts"/>) when they
     /// fit: each <c>question</c> piece is paired with the <c>answer</c> piece before the next question, and any other piece
-    /// (the claude's words, a note, a preview) is left out. They fit when their lengths add up to the whole text, and every
+    /// (the claude's words, a note) is left out. They fit when their lengths add up to the whole text, and every
     /// question piece is one of the <paramref name="questions"/>, comes once and has one answer. When they do not fit, or
     /// there are none, the answers are deciphered from the text. The kind of result always comes from the text.
     /// </summary>
@@ -204,8 +204,12 @@ public static class AskUserQuestion
 
         var pairs = new List<QuestionAnswer>();
         foreach (var question in questions)
-            if (question?.Question is { } asked && answers.TryGetValue(asked, out var answer)) pairs.Add(new QuestionAnswer(asked, answer));
-        return pairs.Count == answers.Count ? pairs : null; // else a piece names a question that is not in the list
+            if (question?.Question is { } asked && answers.TryGetValue(asked, out var answer))
+            {
+                pairs.Add(new QuestionAnswer(asked, answer));
+                answers.Remove(asked);
+            }
+        return answers.Count == 0 ? pairs : null; // what is left names a question that is not in the list
     }
 
     private static IReadOnlyList<QuestionAnswer>? Decipher(string body, IReadOnlyList<AskedQuestion>? questions)
@@ -352,7 +356,7 @@ public static class AskUserQuestion
     /// The property as text, or null when it is missing, is not a JSON string, or is a string that cannot be read as
     /// text (an escaped surrogate with no partner, which makes <c>GetString</c> throw).
     /// </summary>
-    private static string? Text(JsonElement element, string name)
+    internal static string? Text(JsonElement element, string name)
     {
         if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String) return null;
         try

@@ -217,7 +217,9 @@ description: 读取器产生的事件一览——每个事件来自哪一行、�
 ```
 
 `parts` 按顺序覆盖整个文本。`length` 以 UTF-16 单元计数，`kind` 说明这一段是什么：`wording`（`claude` 自己的话）、
-`question`、`answer`、`response`、`empty` 或 `other`（注释）。在会话文件中，同样的列表是该行的 `toolResultParts` 字段。
+`question`、`answer`、`response`、`empty` 或 `other`（注释）。在会话文件中，同样的列表是该行的 `toolResultParts` 字段；它没有说明
+属于哪个结果，因此只在仅有一个 `tool_result` 的行中有效。只要有一个部分无法读取（没有 `kind`，或 `length` 不是大于等于零的
+整数），整个列表就为空。
 
 收到这些部分时，`ReadResult` 从中取出回答：每个 `question` 与下一个 `question` 之前的 `answer` 配对，其余部分不计入。
 只有当各个 `length` 之和等于文本长度，并且每个 `question` 都是请求中的问题、只出现一次、有一个 `answer` 时，这些部分才有效。

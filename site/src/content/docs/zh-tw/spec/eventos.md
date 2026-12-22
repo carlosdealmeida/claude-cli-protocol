@@ -217,7 +217,9 @@ description: 讀取器產生的事件一覽——每個事件來自哪一行、�
 ```
 
 `parts` 依順序涵蓋整段文字。`length` 以 UTF-16 單元計數，`kind` 說明這一段是什麼：`wording`（`claude` 自己的話）、
-`question`、`answer`、`response`、`empty` 或 `other`（註記）。在工作階段檔案中，同樣的清單是該行的 `toolResultParts` 欄位。
+`question`、`answer`、`response`、`empty` 或 `other`（註記）。在工作階段檔案中，同樣的清單是該行的 `toolResultParts` 欄位；它沒有說明
+屬於哪個結果，因此只在僅有一個 `tool_result` 的行中有效。只要有一個部分無法讀取（沒有 `kind`，或 `length` 不是大於等於零的
+整數），整個清單就為空。
 
 收到這些部分時，`ReadResult` 從中取出回答：每個 `question` 與下一個 `question` 之前的 `answer` 配對，其餘部分不計入。
 只有當各個 `length` 的總和等於文字長度，而且每個 `question` 都是請求中的問題、只出現一次、有一個 `answer` 時，這些部分才有效。

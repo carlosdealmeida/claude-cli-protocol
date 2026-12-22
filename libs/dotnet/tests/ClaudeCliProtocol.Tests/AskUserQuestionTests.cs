@@ -293,6 +293,15 @@ namespace ClaudeCliProtocol.Tests
         private static (string Text, IReadOnlyList<ResultPart> Parts) Written(params (string Kind, string Text)[] pieces) =>
             (string.Concat(pieces.Select(p => p.Text)), pieces.Select(p => new ResultPart(p.Kind, p.Text.Length)).ToList());
 
+        [Fact]
+        public void A_question_not_asked_is_noticed_also_when_the_list_repeats_one()
+        {
+            var (text, parts) = Written(("wording", "The user answered: \""), ("question", "Q?"), ("wording", "\"=\""), ("answer", "A"),
+                ("wording", "\", \""), ("question", "X?"), ("wording", "\"=\""), ("answer", "B"), ("wording", "\"."));
+            var twice = new[] { Asked("Q?"), Asked("Q?") };
+            Assert.Equal(AskUserQuestion.ReadResult(text, twice).Answers, AskUserQuestion.ReadResult(text, twice, parts).Answers);
+        }
+
         /// <summary>Two answers, the first with a note: the quotes of the note are what the text alone cannot tell from the answer's.</summary>
         private static (string Text, IReadOnlyList<ResultPart> Parts) Noted(string first = "A") => Written(
             ("wording", "The user answered: "),

@@ -479,6 +479,7 @@ namespace ClaudeCliProtocol.Tests.Protocol
         [InlineData("[{\"kind\":\"answer\",\"length\":1.5}]")]
         [InlineData("[{\"kind\":\"answer\",\"length\":\"1\"}]")]
         [InlineData("[{\"kind\":\"answer\",\"length\":3000000000}]")]
+        [InlineData("[{\"kind\":\"\\ud83d\",\"length\":1}]")]
         [InlineData("[7]")]
         [InlineData("{\"kind\":\"answer\",\"length\":1}")]
         [InlineData("null")]

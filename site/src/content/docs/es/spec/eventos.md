@@ -252,7 +252,10 @@ En el escenario `question-noted`, línea 36:
 
 `parts` cubre el texto entero, en orden. `length` cuenta unidades UTF-16, y `kind` dice qué es el
 trozo: `wording` (palabras de `claude`), `question`, `answer`, `response`, `empty` u `other` (la
-nota). En el archivo de la sesión, la misma lista es el campo `toolResultParts` de la línea.
+nota). En el archivo de la sesión, la misma lista es el campo `toolResultParts` de la línea, y solo
+vale en una línea con un único `tool_result`, porque no dice de cuál es. Si una de las partes no se
+puede leer (sin `kind`, o con un `length` que no es un entero de cero en adelante), la lista entera
+queda vacía.
 
 Cuando recibe las partes, `ReadResult` saca de ellas las respuestas: cada `question` forma par con el
 `answer` que viene antes de la siguiente `question`, y el resto queda fuera. Solo valen si la suma de

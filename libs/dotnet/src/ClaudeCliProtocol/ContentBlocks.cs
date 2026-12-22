@@ -21,7 +21,8 @@ namespace ClaudeCliProtocol
     {
         /// <summary>
         /// Why the tool never ran: <c>permission-rule</c> (denied) or <c>user-rejected</c> (interrupted). Comes from
-        /// the stream's <c>tool_result_meta</c> or the session file's <c>toolDenialKind</c>; null when it ran.
+        /// the stream's <c>tool_result_meta</c> or the session file's <c>toolDenialKind</c>; null when it ran. The claude
+        /// 2.1.353 also sends <c>user-rejected</c> for a call that was interrupted while it ran, and says so only in the text.
         /// </summary>
         public string? NonExecutionKind { get; init; }
 

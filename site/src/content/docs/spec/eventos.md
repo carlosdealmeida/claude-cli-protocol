@@ -247,7 +247,9 @@ que o texto é feito (o 2.1.337 não mandava). No cenário `question-noted`, lin
 
 `parts` cobre o texto inteiro, na ordem. O `length` conta unidades UTF-16, e o `kind` diz o que é o
 pedaço: `wording` (palavras do `claude`), `question`, `answer`, `response`, `empty` ou `other` (a
-nota). No arquivo da sessão, a mesma lista é o campo `toolResultParts` da linha.
+nota). No arquivo da sessão, a mesma lista é o campo `toolResultParts` da linha, e só vale
+numa linha com um único `tool_result`, porque ela não diz de qual é. Se uma das partes não dá para
+ler (sem `kind`, ou com um `length` que não é um inteiro de zero para cima), a lista inteira é vazia.
 
 Quando recebe as partes, o `ReadResult` tira delas as respostas: cada `question` faz par com o
 `answer` que vem antes da próxima `question`, e o resto fica de fora. Elas só valem se a soma dos

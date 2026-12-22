@@ -156,7 +156,8 @@ advisor 是一個伺服器端工具。呼叫是一個名為 `advisor` 的 `serve
 
 - `tool_result` 的 `content` 是文字或區塊清單（文字與圖片）。讀取器以 `\n` 串接文字，圖片另外保存。
 - `is_error: true` 表示錯誤結果。工具沒有執行時，`tool_result_meta[].non_execution_kind` 說明原因：
-  `permission-rule`（被拒絕）或 `user-rejected`（被中斷）。
+  `permission-rule`（被拒絕）或 `user-rejected`（被中斷）。2.1.353 對執行過程中被中斷的工具也送出
+  `user-rejected`，只有結果的文字說明這一點。
 - `tool_result_meta[].parts` 逐段說明結果文字的組成。`claude` 只為部分工具送出它；程式庫把它用於 `AskUserQuestion`
   的問題，見[事件](../eventos/)。
 - `claude` 也會在 `user` 行中寫入自己的文字：斜線命令的標記（`<local-command-stdout>`）、壓縮後的摘要、
@@ -209,7 +210,7 @@ Claude Code 也會把每個工作階段寫入磁碟上的 `.jsonl` 檔（「對�
 - **類型：** `user`、`assistant`、`system` 與 `attachment`。在 29 份錄製（`fixtures/*.transcript.jsonl`）
   中出現了 `user`（92）、`assistant`（102）、帶 `compact_boundary`（2）與 `informational`（1）的 `system`，
   以及一個 `queued_command` 的 `attachment`（1）。
-- **名稱不同。** 工具的結構化結果是 `toolUseResult`，而不是 `tool_use_result`；工作階段 id 是
+- **名稱不同。** 工具的結構化結果是 `toolUseResult`，而不是 `tool_use_result`；結果的組成部分是 `toolResultParts`；工作階段 id 是
   `sessionId`；壓縮的中繼資料可能是 `compactMetadata`，帶有 `preTokens` 和 `postTokens`。
 - **沒有分段。** 沒有 `stream_event`、沒有 `control_request`，也沒有 `result`：只有完整的區塊。
 - **使用者訊息在裡面**，是帶有文字的 `user` 行，這在 stdout 中不會出現。一輪對話進行中送達的訊息以

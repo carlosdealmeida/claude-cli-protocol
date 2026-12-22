@@ -173,7 +173,8 @@ El resultado de una herramienta vuelve en una línea `user`, con un bloque `tool
   junta los textos con `\n` y guarda las imágenes aparte.
 - `is_error: true` marca un resultado de error. `tool_result_meta[].non_execution_kind` dice por qué
   la herramienta no se ejecutó, cuando no se ejecutó: `permission-rule` (denegada) o
-  `user-rejected` (interrumpida).
+  `user-rejected` (interrumpida). La 2.1.353 manda `user-rejected` también para una herramienta
+  interrumpida mientras se ejecutaba, y solo el texto del resultado lo dice.
 - `tool_result_meta[].parts` dice de qué está hecho el texto del resultado, trozo a trozo. `claude` lo
   manda para algunas herramientas; la biblioteca lo usa en las preguntas de `AskUserQuestion`, en
   [Eventos](../eventos/).
@@ -232,7 +233,7 @@ stdout: es otro formato, con otras líneas, y sirve para leer una conversación 
   (`fixtures/*.transcript.jsonl`) aparecen `user` (92), `assistant` (102), `system` con
   `compact_boundary` (2) e `informational` (1), y un `attachment` de `queued_command` (1).
 - **Los nombres cambian.** El resultado estructurado de la herramienta es `toolUseResult`, no
-  `tool_use_result`; el id de la sesión es `sessionId`; los metadatos de la compactación pueden
+  `tool_use_result`; las partes del resultado son `toolResultParts`; el id de la sesión es `sessionId`; los metadatos de la compactación pueden
   venir como `compactMetadata`, con `preTokens` y `postTokens`.
 - **No tiene los trozos.** Nada de `stream_event`, de `control_request` ni de `result`: solo los
   bloques enteros.

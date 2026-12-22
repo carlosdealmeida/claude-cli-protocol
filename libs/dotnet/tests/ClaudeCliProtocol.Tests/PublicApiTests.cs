@@ -86,8 +86,20 @@ namespace ClaudeCliProtocol.Tests
         public void What_came_with_the_0_3_0_is_public()
         {
             foreach (var name in new[] { "AskUserQuestion", "AskedQuestion", "QuestionOption", "QuestionAnswer",
-                                         "QuestionOutcome", "QuestionResult", "AnswerParts", "ResultPart" })
+                                         "QuestionOutcome", "QuestionResult", "AnswerParts" })
                 Assert.Contains("ClaudeCliProtocol." + name, Names);
+        }
+
+        [Fact]
+        public void What_came_with_the_0_4_0_is_public()
+        {
+            Assert.Contains("ClaudeCliProtocol.ResultPart", Names);
+            Assert.Equal(typeof(IReadOnlyList<ResultPart>), typeof(ToolResultBlock).GetProperty("Parts")!.PropertyType);
+            // the reader of the 0.3.0 stays beside the new one: a host compiled against it still runs
+            var text = typeof(string);
+            var questions = typeof(IReadOnlyList<AskedQuestion>);
+            Assert.NotNull(typeof(AskUserQuestion).GetMethod("ReadResult", new[] { text, questions }));
+            Assert.NotNull(typeof(AskUserQuestion).GetMethod("ReadResult", new[] { text, questions, typeof(IReadOnlyList<ResultPart>) }));
         }
 
         [Fact]

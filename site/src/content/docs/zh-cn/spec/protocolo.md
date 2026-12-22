@@ -156,7 +156,8 @@ advisor 是一个服务器端工具。调用是一个名为 `advisor` 的 `serve
 
 - `tool_result` 的 `content` 是文本或块列表（文本和图片）。读取器用 `\n` 连接文本，图片单独保存。
 - `is_error: true` 表示错误结果。工具没有运行时，`tool_result_meta[].non_execution_kind` 说明原因：
-  `permission-rule`（被拒绝）或 `user-rejected`（被中断）。
+  `permission-rule`（被拒绝）或 `user-rejected`（被中断）。2.1.353 对运行过程中被中断的工具也发送
+  `user-rejected`，只有结果的文本说明这一点。
 - `tool_result_meta[].parts` 逐段说明结果文本的组成。`claude` 只为部分工具发送它；库把它用于 `AskUserQuestion`
   的问题，见[事件](../eventos/)。
 - `claude` 也会在 `user` 行中写入自己的文本：斜杠命令的标记（`<local-command-stdout>`）、压缩后的
@@ -209,7 +210,7 @@ Claude Code 还会把每个会话写入磁盘上的 `.jsonl` 文件（“对话�
 - **类型：** `user`、`assistant`、`system` 和 `attachment`。在 29 份录制（`fixtures/*.transcript.jsonl`）
   中出现了 `user`（92）、`assistant`（102）、带 `compact_boundary`（2）和 `informational`（1）的
   `system`，以及一个 `queued_command` 的 `attachment`（1）。
-- **名称不同。** 工具的结构化结果是 `toolUseResult`，而不是 `tool_use_result`；会话 id 是
+- **名称不同。** 工具的结构化结果是 `toolUseResult`，而不是 `tool_use_result`；结果的组成部分是 `toolResultParts`；会话 id 是
   `sessionId`；压缩的元数据可能是 `compactMetadata`，带 `preTokens` 和 `postTokens`。
 - **没有分段。** 没有 `stream_event`、没有 `control_request`、也没有 `result`：只有完整的块。
 - **用户消息在里面**，作为带文本的 `user` 行，这在 stdout 中不会出现。一轮对话中途送达的消息以
