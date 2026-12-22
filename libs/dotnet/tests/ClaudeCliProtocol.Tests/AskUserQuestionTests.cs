@@ -433,6 +433,26 @@ namespace ClaudeCliProtocol.Tests
             Assert.Contains(AskUserQuestion.DeclineMessage, declined.Text);
         }
 
+        [Theory]
+        [MemberData(nameof(Sources))]
+        public void The_recorded_note_stays_out_of_the_answer(string source)
+        {
+            var (use, result) = AskAndResult(Recorded(source, "question-noted"));
+            var questions = AskUserQuestion.ReadQuestions(use.Input)!;
+            Assert.NotEmpty(result.Parts);
+
+            var read = AskUserQuestion.ReadResult(result.Text, questions, result.Parts);
+
+            Assert.Equal(QuestionOutcome.AnsweredInWords, read.Outcome);
+            Assert.Equal(new[]
+            {
+                new QuestionAnswer("Which database should the demo use?", "PostgreSQL"),
+                new QuestionAnswer("Which checks should run on each commit?", "Lint"),
+            }, read.Answers);
+            // the text alone takes the note into the answer: this is what the recording is here for
+            Assert.StartsWith("PostgreSQL\" notes: ", AskUserQuestion.ReadResult(result.Text, questions).Answers![0].Answer);
+        }
+
         /// <summary>The answers the recorder sends in a scenario of <c>tools/cenarios.json</c>, in the file's order.</summary>
         private static List<QuestionAnswer> RecorderAnswers(string scenario)
         {

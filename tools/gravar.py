@@ -31,7 +31,7 @@ INIT_CAMPOS = ("type", "subtype", "session_id", "model", "cwd", "permissionMode"
                "claude_code_version", "tools")
 TRANSCRIPT_CAMPOS = ("type", "subtype", "uuid", "parentUuid", "isSidechain", "isMeta",
                      "isCompactSummary", "timestamp", "sessionId", "message", "toolUseResult",
-                     "toolDenialKind", "thinkingDurationMs")
+                     "toolDenialKind", "toolResultParts", "thinkingDurationMs")
 TRANSCRIPT_TIPOS = ("user", "assistant", "system")
 ATTACHMENT_CAMPOS = ("type", "uuid", "parentUuid", "isSidechain", "timestamp", "sessionId", "attachment")
 QUEUED_COMMAND_CAMPOS = ("type", "prompt", "commandMode", "origin", "source_uuid", "isMeta")
@@ -188,6 +188,8 @@ def _higienizar_stream(obj, troca):
     tipo = obj.get("type")
     if tipo == "rate_limit_event":
         return None
+    if tipo == "system" and obj.get("subtype") == "ui_panes":
+        return None  # the panes of the recorder's own plugins, by name
     if tipo == "control_response":
         resp = obj.get("response")
         resp = resp if isinstance(resp, dict) else {}
@@ -323,24 +325,28 @@ def linhas_da_resposta(resposta, pedido, novo_id):
     for `set_permission_mode` (not awaited, so the reader thread never blocks) and then allows.
     The object form `{"responder": {"<question>": "<answer>"}}` allows an `AskUserQuestion` call with
     `answers` after the keys of its input; it refuses, with ValueError, an answer to a question the input
-    does not ask, an answer to another tool, and an input that already has `answers`.
+    does not ask, an answer to another tool, and an input that already has `answers`. Beside it,
+    `"notas": {"<question>": "<note>"}` adds the note a person writes next to an answer, as the CLI sends it:
+    `annotations` after the `answers`.
     """
     req = pedido.get("request") or {}
     entrada = req.get("input", {})
     antes = []
     if isinstance(resposta, dict):
-        respostas = resposta.get("responder")
-        if list(resposta) != ["responder"] or not isinstance(respostas, dict):
+        respostas, notas = resposta.get("responder"), resposta.get("notas", {})
+        if not set(resposta) <= {"responder", "notas"} or not isinstance(respostas, dict) or not isinstance(notas, dict):
             raise ValueError("resposta desconhecida: " + json.dumps(resposta))
         if req.get("tool_name") != "AskUserQuestion":
             raise ValueError("responder so vale para AskUserQuestion: " + str(req.get("tool_name")))
         if "answers" in entrada:
             raise ValueError("o input ja tem answers")
         perguntas = {q.get("question") for q in entrada.get("questions") or [] if isinstance(q, dict)}
-        for pergunta in respostas:
+        for pergunta in list(respostas) + list(notas):
             if pergunta not in perguntas:
                 raise ValueError("pergunta nao feita: " + pergunta)
         corpo = {"behavior": "allow", "updatedInput": dict(entrada, answers=respostas)}
+        if notas:
+            corpo["updatedInput"]["annotations"] = {p: {"notes": nota} for p, nota in notas.items()}
         return [{"type": "control_response", "response": {
             "subtype": "success", "request_id": pedido.get("request_id"), "response": corpo}}]
     if resposta.startswith("modo:") and resposta.endswith("+allow"):
@@ -611,6 +617,19 @@ def _recusa(ev):
     return False
 
 
+def _pergunta_com_nota(eventos, nomes):
+    """The `pergunta_com_nota` expectation: a note in the answer's text, and the parts that tell one from the other."""
+    for ev, b in _tool_results(eventos):
+        if nomes.get(b.get("tool_use_id")) != "AskUserQuestion" or '" notes: ' not in _texto(b.get("content")):
+            continue
+        for meta in ev.get("tool_result_meta") or []:
+            if isinstance(meta, dict) and meta.get("id") == b.get("tool_use_id"):
+                tipos = {p.get("kind") for p in meta.get("parts") or [] if isinstance(p, dict)}
+                if {"question", "answer"} <= tipos:
+                    return True
+    return False
+
+
 PERGUNTA_PREFIXOS = {"rotulos": "Your questions have been answered:", "livre": "The user answered:"}
 
 
@@ -655,6 +674,8 @@ def conferir(espera, eventos):
     if nome == "resultado_ok":
         return any(nomes.get(b.get("tool_use_id")) == arg and not b.get("is_error")
                    for _, b in _tool_results(eventos))
+    if nome == "pergunta_com_nota":
+        return _pergunta_com_nota(eventos, nomes)
     if nome in ("pergunta_respondida", "pergunta_recusada"):
         return _pergunta(nome, arg, eventos, nomes)
     if nome == "resultado_imagem":

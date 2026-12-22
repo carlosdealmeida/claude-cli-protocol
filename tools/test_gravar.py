@@ -66,6 +66,8 @@ def test_paths_are_replaced():
 
 def test_dropped_lines():
     assert gravar.higienizar_stream({"type": "rate_limit_event", "rate_limit_info": {}}, trocas()) is None
+    # the panes are the ones the recorder's own plugins drew: their names are the user's
+    assert gravar.higienizar_stream({"type": "system", "subtype": "ui_panes", "panes": [{"id": "mine"}]}, trocas()) is None
     outra = {"type": "control_response", "response": {
         "subtype": "success", "request_id": "mode-1", "response": {"mode": "acceptEdits"}}}
     assert gravar.higienizar_stream(outra, trocas()) == outra
@@ -176,6 +178,7 @@ def test_transcript_allowlist():
         "timestamp": "2026-10-19T10:00:00Z", "sessionId": "s1",
         "message": {"role": "assistant", "content": [{"type": "text", "text": "in " + PASTA}]},
         "toolUseResult": {"filePath": PASTA + r"\a.txt"}, "toolDenialKind": "permission-rule",
+        "toolResultParts": [{"kind": "answer", "length": 3}],
         "thinkingDurationMs": 1234,
         "cwd": PASTA, "gitBranch": "main", "version": "2.1.286", "userType": "external",
         "requestId": "req", "entrypoint": "sdk-cli",
@@ -183,8 +186,9 @@ def test_transcript_allowlist():
     out = gravar.higienizar_transcript(linha, trocas())
     assert set(out) <= {"type", "subtype", "uuid", "parentUuid", "isSidechain", "isMeta",
                         "isCompactSummary", "timestamp", "sessionId", "message", "toolUseResult",
-                        "toolDenialKind", "thinkingDurationMs"}
+                        "toolDenialKind", "toolResultParts", "thinkingDurationMs"}
     assert out["toolDenialKind"] == "permission-rule"
+    assert out["toolResultParts"] == [{"kind": "answer", "length": 3}]
     assert out["thinkingDurationMs"] == 1234  # how long a thought took: "Thought for 1s"
     assert "cwd" not in out and "gitBranch" not in out
     assert out["message"]["content"][0]["text"] == r"in C:\demo\app"
@@ -759,6 +763,31 @@ def test_answers_to_an_input_with_answers_are_refused():
         pass
 
 
+def test_notes_go_after_the_answers():
+    linhas = gravar.linhas_da_resposta({"responder": {"Which one?": "A"}, "notas": {"Which one?": 'say "x"'}},
+                                       _pedido_de_pergunta(), lambda: "c9")
+    entrada = linhas[0]["response"]["response"]["updatedInput"]
+    assert list(entrada) == ["questions", "answers", "annotations"]
+    assert entrada["annotations"] == {"Which one?": {"notes": 'say "x"'}}
+
+
+def test_a_note_to_a_question_not_asked_is_refused():
+    try:
+        gravar.linhas_da_resposta({"responder": {"Which one?": "A"}, "notas": {"Which other?": "x"}},
+                                  _pedido_de_pergunta(), lambda: "c9")
+        assert False, "should have refused"
+    except ValueError:
+        pass
+
+
+def test_notes_without_answers_are_refused():
+    try:
+        gravar.linhas_da_resposta({"notas": {"Which one?": "x"}}, _pedido_de_pergunta(), lambda: "c9")
+        assert False, "should have refused"
+    except ValueError:
+        pass
+
+
 def _pergunta_e_resultado(nome, texto, erro=False):
     bloco = {"type": "tool_result", "tool_use_id": "q1", "content": texto}
     if erro:
@@ -769,6 +798,22 @@ def _pergunta_e_resultado(nome, texto, erro=False):
 
 COM_ROTULOS = 'Your questions have been answered: "Which one?"="A"'
 EM_PALAVRAS = 'The user answered: "Which one?"="Call it X"'
+
+
+COM_NOTA = 'The user answered: "Which one?"="A" notes: say "x". Read it.'
+
+
+def test_question_answered_with_a_note():
+    com_nota = _pergunta_e_resultado("AskUserQuestion", COM_NOTA)
+    # without the parts, the recording would not show what it is there for
+    assert not gravar.conferir("pergunta_com_nota", com_nota)
+    com_nota[1]["tool_result_meta"] = [{"id": "q1", "parts": [{"kind": "wording", "length": 5}]}]
+    assert not gravar.conferir("pergunta_com_nota", com_nota)
+    com_nota[1]["tool_result_meta"] = [{"id": "q1", "parts": [{"kind": "question", "length": 5},
+                                                              {"kind": "answer", "length": 1}]}]
+    assert gravar.conferir("pergunta_com_nota", com_nota)
+    com_nota[1]["message"]["content"][0]["content"] = COM_ROTULOS
+    assert not gravar.conferir("pergunta_com_nota", com_nota)
 
 
 def test_question_answered_with_labels():

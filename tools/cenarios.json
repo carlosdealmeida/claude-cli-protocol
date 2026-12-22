@@ -202,5 +202,10 @@
   {"id": "question-declined", "setup": {},
    "passos": [{"enviar": "Call the AskUserQuestion tool exactly once, with exactly one question, with the texts exactly as written: question \"Which license should the demo use?\", header \"License\", single choice, options: \"MIT\" with description \"Short and permissive\"; \"Apache-2.0\" with description \"Permissive, with a patent grant\"."}],
    "respostas": ["deny:The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed."],
-   "espera": ["pedido:AskUserQuestion", "pergunta_recusada"]}
+   "espera": ["pedido:AskUserQuestion", "pergunta_recusada"]},
+  {"id": "question-noted", "setup": {},
+   "passos": [{"enviar": "Call the AskUserQuestion tool exactly once, with exactly these two questions, in this order, with the texts exactly as written. Question 1: question \"Which database should the demo use?\", header \"Database\", single choice, options: \"PostgreSQL\" with description \"Relational, with JSON\"; \"SQLite\" with description \"One file, no server\". Question 2: question \"Which checks should run on each commit?\", header \"Checks\", multiple choice, options: \"Unit tests\" with description \"Fast, run locally\"; \"Lint\" with description \"Style and simple bugs\". After the answer, reply in one short sentence."}],
+   "respostas": [{"responder": {"Which database should the demo use?": "PostgreSQL", "Which checks should run on each commit?": "Lint"},
+                  "notas": {"Which database should the demo use?": "call it \"demo\" for now"}}],
+   "espera": ["pedido:AskUserQuestion", "pergunta_com_nota", "result_success"]}
 ]

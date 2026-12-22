@@ -58,9 +58,9 @@ namespace ClaudeCliProtocol.Tests
         }
 
         [Fact]
-        public void There_are_two_recordings_for_each_of_the_28_scenarios()
+        public void There_are_two_recordings_for_each_of_the_29_scenarios()
         {
-            Assert.Equal(28, FixtureFiles.Scenarios.Length);
+            Assert.Equal(29, FixtureFiles.Scenarios.Length);
             foreach (var scenario in FixtureFiles.Scenarios)
             {
                 Assert.NotEmpty(FixtureFiles.StreamLines(scenario));
@@ -218,7 +218,7 @@ namespace ClaudeCliProtocol.Tests
                 new[]
                 {
                     "edit", "bash", "subagent", "error", "denied", "interrupted", "mode-and-model",
-                    "image", "commands", "effort", "plan", "plan-auto", "plan-feedback", "queued", "hook-blocked", "queued-compact", "error-long", "error-wrapped", "denied-long", "hook-ask", "seguranca", "bash-ansi", "advisor", "workflow", "stop-task", "question-answered", "question-typed", "question-declined",
+                    "image", "commands", "effort", "plan", "plan-auto", "plan-feedback", "queued", "hook-blocked", "queued-compact", "error-long", "error-wrapped", "denied-long", "hook-ask", "seguranca", "bash-ansi", "advisor", "workflow", "stop-task", "question-answered", "question-typed", "question-declined", "question-noted",
                 },
                 FixtureFiles.Scenarios);
             foreach (var scenario in FixtureFiles.Scenarios)
@@ -231,6 +231,13 @@ namespace ClaudeCliProtocol.Tests
 
         private static readonly string[] PublicCommands =
             { "compact", "context", "usage", "cost", "model", "effort", "hello" };
+
+        [Fact]
+        public void No_recording_names_the_panes_of_a_plugin()
+        {
+            foreach (var scenario in FixtureFiles.Scenarios)
+                Assert.DoesNotContain(FixtureFiles.StreamLines(scenario), line => line.Contains("\"ui_panes\""));
+        }
 
         [Fact]
         public void Command_lists_hold_only_the_public_names()
