@@ -15,7 +15,7 @@ primeiro em .NET e depois em Delphi.
 
 ## Estado
 
-**Versão 0.2.0, de 2026-11-29.** A lib .NET está no NuGet: `dotnet add package ClaudeCliProtocol`
+**Versão 0.4.0, de 2026-12-22.** A lib .NET está no NuGet: `dotnet add package ClaudeCliProtocol`
 ([nuget.org](https://www.nuget.org/packages/ClaudeCliProtocol)). Ela lê e escreve o protocolo e sobe
 o `claude -p` desta máquina: eventos, os dois parsers, comandos, sessão, replay de gravações e o
 `ProcessTransport`. Passa nas 58 gravações de `fixtures/`, nos dois targets. O transporte é testado
